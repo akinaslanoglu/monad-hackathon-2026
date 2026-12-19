@@ -1,16 +1,17 @@
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { isAddress } from "viem";
+import { settlePayouts } from "@/lib/bank";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import { busyKeys, finish, getSubmission, listSubmissions, release, reserve } from "@/lib/db";
 import { type Claim, replay, tasksOf, toView } from "@/lib/game";
+import { MAX_IMAGE_BYTES, imageTypeOf } from "@/lib/image";
 import { canPlay, fail, isWallet, random, readSession } from "@/lib/session";
 import { type Target, type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
 import { type DemoCase, type DeviceLocation, UNCHECKED, type Verdict, decide, inspectDemo, toVerdict } from "@/lib/verify";
-import { type Photo, type Subject, demoMode, judgePhoto, vlmEnabled } from "@/lib/vlm";
+import { type Subject, demoMode, judgePhoto, vlmEnabled } from "@/lib/vlm";
 
 export const maxDuration = 180;
-
-const MAX_BYTES = 4_000_000;
 
 const REFUSED = {
   "same-photo": [409, "Bu fotoğraf daha önce gönderildi"],
@@ -18,13 +19,6 @@ const REFUSED = {
   "player-limit": [429, "Bir saatte çok fazla fotoğraf gönderdin, biraz bekle"],
   "total-limit": [429, "Şu an çok yoğun, biraz sonra tekrar dene"],
 } as const;
-
-function mediaTypeOf(b: Buffer): Photo["mediaType"] | null {
-  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
-  if (b.subarray(0, 4).toString("hex") === "89504e47") return "image/png";
-  if (b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
-  return null;
-}
 
 /** Formdan okur: metinler kırpılır, sayılar doğrulanır. */
 function reader(form: FormData) {
@@ -69,14 +63,14 @@ export async function POST(request: Request) {
   const session = await readSession();
   if (!session || !canPlay(session.player)) return fail(401, "Fotoğraf göndermek için cüzdanını bağla ve doğrula");
   const { player } = session;
-  if (Number(request.headers.get("content-length")) > MAX_BYTES + 10_000) return fail(413, "Fotoğraf çok büyük");
+  if (Number(request.headers.get("content-length")) > MAX_IMAGE_BYTES + 10_000) return fail(413, "Fotoğraf çok büyük");
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("photo");
   if (!form || !(file instanceof File)) return fail(400, "Fotoğraf eksik");
-  if (file.size > MAX_BYTES) return fail(413, "Fotoğraf çok büyük");
+  if (file.size > MAX_IMAGE_BYTES) return fail(413, "Fotoğraf çok büyük");
   const bytes = Buffer.from(await file.arrayBuffer());
-  const type = mediaTypeOf(bytes);
+  const type = imageTypeOf(bytes);
   if (!type) return fail(400, "Bu dosya fotoğraf değil, JPG veya PNG seç");
 
   const input = reader(form);
@@ -127,7 +121,7 @@ export async function POST(request: Request) {
     const wallet = isWallet(player) ? player : input.text("wallet", 42);
     await finish(
       slot.id,
-      decide(verdict),
+      decide(verdict, process.env.AI_APPROVES === "1"),
       { venueId: venue.id, venueName: venue.name, newVenue: isNew ? venue : undefined, target, title, reward, points, claim, verdict, wallet: isAddress(wallet) ? wallet : undefined },
       { hash, type, bytes },
     );
@@ -136,5 +130,6 @@ export async function POST(request: Request) {
     await release(slot.id);
     return fail(502, "İnceleme tamamlanamadı, tekrar dene");
   }
+  after(settlePayouts);
   return Response.json(toView((await getSubmission(slot.id, player))!, player), { status: 201 });
 }

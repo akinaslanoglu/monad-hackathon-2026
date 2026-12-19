@@ -20,6 +20,12 @@ export function canPlay(player: string): boolean {
   return isWallet(player) || guests;
 }
 
+/** Misafirlere açık sunucuda cüzdan imzasız, yalnızca adresiyle eklenir: ödül zaten o adrese gider. */
+export const openLogin = () => process.env.ALLOW_GUESTS === "1";
+
+/** Sunumda gönderen, reddedilen ya da bekleyen fotoğrafını kendisi onaylayabilir. */
+export const manualApprove = () => process.env.MANUAL_APPROVE === "1";
+
 export async function readSession(): Promise<Session | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   return token ? findSession(createHash("sha256").update(token).digest("hex")) : null;

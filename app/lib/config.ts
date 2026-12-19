@@ -6,8 +6,10 @@ import { activeChain, monadTransport, useLocal } from "./chain";
 export { activeChain };
 
 // MetaMask: bilgisayarda eklentiyi açar; eklenti yoksa telefondaki MetaMask için QR gösterir.
+// Eklenti varsa doğrudan ona bağlanılır; iki hesap birden yalnızca böyle kullanılabiliyor.
 // injected(): Rabby gibi diğer tarayıcı cüzdanları için yedek.
 const connectors = [
+  injected({ target: "metaMask" }),
   metaMask({
     dapp: {
       name: "GeoSnap",
@@ -17,6 +19,12 @@ const connectors = [
   }),
   injected(),
 ];
+
+/** Eklenti kuruluysa onu, değilse telefondaki MetaMask'a QR ile bağlananı seçer. */
+export function pickMetaMask<C extends { type: string; id: string }>(all: readonly C[]): C {
+  const extension = (window as { ethereum?: { isMetaMask?: boolean } }).ethereum?.isMetaMask;
+  return all.find((c) => (extension ? c.type === "injected" && c.id === "metaMask" : c.type === "metaMask")) ?? all[0];
+}
 
 /** Monad explorer'da adres/işlem linki */
 export const explorer = (kind: "address" | "tx", id: string) =>

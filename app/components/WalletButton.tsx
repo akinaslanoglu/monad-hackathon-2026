@@ -4,7 +4,7 @@ import { ExternalLink, LogOut, Wallet } from "lucide-react";
 import { formatEther } from "viem";
 import { useMutation } from "@tanstack/react-query";
 import { useBalance, useConnect, useConnection, useConnectors, useDisconnect, useSignMessage, useSwitchChain } from "wagmi";
-import { activeChain, explorer } from "@/lib/config";
+import { activeChain, explorer, pickMetaMask } from "@/lib/config";
 import { loginMessage } from "@/lib/game";
 import { call, useGame, useRefreshGame } from "@/lib/store";
 import { short } from "@/lib/vibe";
@@ -46,7 +46,8 @@ export function WalletButton() {
     await call("/api/session", { method: "DELETE" }).finally(refresh);
   };
 
-  const metaMask = connectors.find((c) => c.type === "metaMask") ?? connectors[0];
+  // Hesap eklendikten sonra bilgileri "Hesaplar" ekranındadır.
+  if (game?.wallet || game?.openLogin) return null;
 
   if (!isConnected) {
     return (
@@ -54,7 +55,7 @@ export function WalletButton() {
         <Button
           className="w-full"
           disabled={connect.isPending}
-          onClick={() => connect.mutate({ connector: metaMask, chainId: activeChain.id })}
+          onClick={() => connect.mutate({ connector: pickMetaMask(connectors), chainId: activeChain.id })}
         >
           <Wallet size={16} strokeWidth={1.75} aria-hidden />
           <span className="max-lg:sr-only">{connect.isPending ? "MetaMask açılıyor" : "MetaMask ile bağlan"}</span>

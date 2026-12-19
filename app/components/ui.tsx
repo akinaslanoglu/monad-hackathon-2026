@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, CircleDashed, Users } from "lucide-react";
+import { BadgeCheck, CircleDashed, Hand, Users } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Proof } from "@/lib/venues";
@@ -29,7 +29,9 @@ export function ProofNote({ proof }: { proof: Proof }) {
       ? ([BadgeCheck, "Yapay zeka doğruladı", "text-tq"] as const)
       : proof === "peers"
         ? ([Users, "2 kişi doğruladı", "text-tq"] as const)
-        : ([CircleDashed, "Kanıt bekliyor", "text-faint"] as const);
+        : proof === "manual"
+          ? ([Hand, "Elle onaylandı", "text-soft"] as const)
+          : ([CircleDashed, "Kanıt bekliyor", "text-faint"] as const);
   return (
     <span className={`inline-flex items-center gap-1 text-xs ${tone}`}>
       <Icon size={14} strokeWidth={1.75} aria-hidden />

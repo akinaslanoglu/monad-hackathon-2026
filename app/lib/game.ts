@@ -1,3 +1,4 @@
+import { formatEther, parseEther } from "viem";
 import { type SceneKind, type Target, type Task, type Venue, VENUES, openTasks, targetKey } from "./venues";
 import { PEERS_NEEDED, type Stage, type Verdict } from "./verify";
 
@@ -21,6 +22,8 @@ export type SubmissionData = {
   verdict: Verdict;
   /** Ödülün gideceği cüzdan; gönderirken bağlı değilse yoktur */
   wallet?: `0x${string}`;
+  /** Yapay zeka ya da iki kişi değil, sunumda elle onaylandı */
+  manual?: boolean;
   /** Ödülün Monad işlemi; sunucu zincirden doğrulamadan yazmaz */
   paidTx?: `0x${string}`;
 };
@@ -40,6 +43,12 @@ export type Stored = SubmissionData & {
 /** Gönderimin, bakan oyuncuya gösterilen hali */
 export type Submission = Omit<Stored, "player"> & { by: string; mine: boolean };
 
+/** İşletmenin puan karşılığı verdiği indirim */
+export type Offer = { id: string; venueId: string; title: string; cost: number };
+
+/** Puanla alınan, kasada bir kez geçen kod */
+export type Coupon = { code: string; offerId: string; venueId: string; title: string; used: boolean };
+
 /** mekan => oyuncu => puan. "me" bakan oyuncudur. */
 export type Scores = Record<string, Record<string, number>>;
 
@@ -55,8 +64,23 @@ export type GameState = {
   demo: boolean;
   /** Bu oturumun doğrulanmış cüzdanı */
   wallet: string | null;
+  /** Cüzdan imzasız, yalnızca adresiyle eklenebilir mi? */
+  openLogin: boolean;
+  /** Sunumda gönderen kendi fotoğrafını elle onaylayabilir mi? */
+  manualApprove: boolean;
+  /** mekan => kapak görseli */
+  covers: Record<string, string>;
+  offers: Offer[];
+  /** Bakan oyuncunun kodları */
+  coupons: Coupon[];
+  /** Bakan oyuncunun harcayabileceği puan */
+  points: number;
   /** Bu oturum fotoğraf gönderip oy verebilir mi? */
   canPlay: boolean;
+  /** Ödülleri kendiliğinden ödeyen ana bankanın adresi; yoksa ödeme elle yapılır */
+  bank: `0x${string}` | null;
+  /** Ana bankada MON bitti, ödemeler bekliyor */
+  bankEmpty: boolean;
   /** Cüzdan doğrulamasında imzalanacak tek kullanımlık kod */
   nonce: string;
 };
@@ -75,6 +99,14 @@ export const SEED_SUBMISSIONS = [
   seed("yokus", { type: "outlet", n: 2 }, "0x91bd…7c34", 0, "window"),
 ];
 
+/** Örnek mekanların kurgu indirimleri */
+export const SEED_OFFERS: Offer[] = [
+  { id: "ornek-1", venueId: "kiyi", title: "Filtre kahvede %10 indirim", cost: 20 },
+  { id: "ornek-2", venueId: "defter", title: "İkinci kahve yarı fiyatına", cost: 40 },
+  { id: "ornek-3", venueId: "firin", title: "Simidin yanında çay", cost: 15 },
+  { id: "ornek-4", venueId: "mola", title: "Günlük masada %20 indirim", cost: 60 },
+];
+
 const SEED_SCORES: Scores = {
   defter: { "0x4f1c…a20e": 9 },
   rihtim: { "0x91bd…7c34": 4 },
@@ -88,7 +120,7 @@ function nameOf(player: string): string {
 
 /** Onaylanan kanıtı mekana işler. */
 function applyToVenue(v: Venue, s: Stored): Venue {
-  const proof = s.yes < PEERS_NEEDED ? "ai" : "peers";
+  const proof = s.manual ? "manual" : s.yes < PEERS_NEEDED ? "ai" : "peers";
   // Mekanı ekleyen fotoğraf zaten tabelayı ve girişi gösterir.
   if (s.target.type === "venue") {
     return { ...v, webRefs: s.verdict.webRefs, shots: { ...v.shots, entrance: { proof, photo: s.photo } } };
@@ -120,6 +152,26 @@ export function replay(rows: Stored[], me: string | null): Pick<GameState, "venu
 
 export function toView({ player, ...s }: Stored, me: string | null): Submission {
   return { ...s, by: player === me ? "Sen" : nameOf(player), mine: player === me };
+}
+
+export type Accounts = {
+  users: { wallet: string; name: string; me: boolean; approved: number; paid: string }[];
+  payments: { id: number; to: string; title: string; venue: string; reward: string; tx: string }[];
+  businesses: { id: string; name: string; category: Venue["category"]; approved: number; paid: string }[];
+};
+
+/** Hesap dökümü: kim ne kazandı, hangi işletme için ne ödendi. Yalnızca Monad'da kesinleşen ödemeler sayılır. */
+export function accountsOf(rows: Stored[], users: string[], me: string): Accounts {
+  const approved = rows.filter((s) => s.stage === "approved");
+  const summary = (list: Stored[]) => ({
+    approved: list.length,
+    paid: formatEther(list.reduce((sum, s) => (s.paidTx ? sum + parseEther(s.reward) : sum), 0n)),
+  });
+  return {
+    users: users.map((wallet) => ({ wallet, name: nameOf(wallet), me: wallet === me, ...summary(approved.filter((s) => s.player === wallet)) })),
+    payments: approved.flatMap((s) => (s.paidTx ? [{ id: s.id, to: nameOf(s.player), title: s.title, venue: s.venueName, reward: s.reward, tx: s.paidTx }] : [])).reverse().slice(0, 20),
+    businesses: replay(rows, me).venues.map(({ id, name, category }) => ({ id, name, category, ...summary(approved.filter((s) => s.venueId === id)) })),
+  };
 }
 
 export function tasksOf(venues: Venue[], busy: string[]): Task[] {

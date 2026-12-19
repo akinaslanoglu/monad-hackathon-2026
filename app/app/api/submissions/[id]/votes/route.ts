@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { settlePayouts } from "@/lib/bank";
 import { castVote, getSubmission } from "@/lib/db";
 import { toView } from "@/lib/game";
 import { canPlay, fail, random, readSession } from "@/lib/session";
@@ -21,5 +23,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/submissions
   if (!demo && mine) return fail(403, "Kendi kanıtına oy veremezsin");
   if (submission.stage !== "peers") return fail(409, "Oylama bitti");
   if (!(await castVote(id, demo ? `demo:${random(8)}` : player, body.yes))) return fail(409, "Bu kanıta zaten oy verdin");
+  after(settlePayouts);
   return Response.json(toView((await getSubmission(id, player))!, player));
 }

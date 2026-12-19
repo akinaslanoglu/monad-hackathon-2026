@@ -1,8 +1,10 @@
 import "server-only";
 
 import { type Client, LibsqlError, type Row, createClient } from "@libsql/client";
+import { randomInt } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { SEED_SUBMISSIONS, type Stored, type SubmissionData } from "./game";
+import type { Address, Hash, Hex } from "viem";
+import { type Coupon, type Offer, SEED_OFFERS, SEED_SUBMISSIONS, type Stored, type SubmissionData } from "./game";
 import { targetKey } from "./venues";
 import { PEERS_NEEDED, type Stage } from "./verify";
 
@@ -35,6 +37,17 @@ const SCHEMA = [
     yes INTEGER NOT NULL,
     PRIMARY KEY (submission_id, voter)
   )`,
+  // Ana bankanın imzaladığı ama henüz kesinleşmemiş ödemeler
+  `CREATE TABLE IF NOT EXISTS payouts (submission_id INTEGER PRIMARY KEY, tx TEXT NOT NULL, raw TEXT NOT NULL, nonce INTEGER NOT NULL, signed_at INTEGER NOT NULL)`,
+  // Ödülleri ödeyen ana hesap. Tek satırdır; anahtar yalnızca test MON içindir.
+  `CREATE TABLE IF NOT EXISTS bank (id INTEGER PRIMARY KEY CHECK (id = 1), address TEXT NOT NULL, private_key TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  // Kapak görselleri, görev fotoğraflarından ayrıdır
+  `CREATE TABLE IF NOT EXISTS covers (venue_id TEXT PRIMARY KEY, photo_hash TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, venue_id TEXT NOT NULL, title TEXT NOT NULL, cost INTEGER NOT NULL CHECK (cost > 0), created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS coupons (code TEXT PRIMARY KEY, offer_id TEXT NOT NULL, player TEXT NOT NULL, cost INTEGER NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER)`,
+  // Aynı indirimin kullanılmamış tek kodu olur: çift tıklama iki kez puan harcatmaz.
+  `CREATE UNIQUE INDEX IF NOT EXISTS one_open_coupon ON coupons (offer_id, player) WHERE used_at IS NULL`,
+  `CREATE TABLE IF NOT EXISTS users (wallet TEXT PRIMARY KEY, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player TEXT NOT NULL, nonce TEXT NOT NULL, created_at INTEGER NOT NULL)`,
 ];
 
@@ -57,6 +70,14 @@ async function open(): Promise<Client> {
     ]),
     "write",
   );
+  await client.batch(
+    SEED_OFFERS.map((o) => ({ sql: "INSERT OR IGNORE INTO offers (id, venue_id, title, cost, created_at) VALUES (?, ?, ?, ?, 0)", args: [o.id, o.venueId, o.title, o.cost] })),
+    "write",
+  );
+  // Tablo eklenmeden önce cüzdanını doğrulamış olanlar
+  await client.execute(`INSERT OR IGNORE INTO users (wallet, created_at)
+    SELECT player, MIN(created_at) FROM (SELECT player, created_at FROM sessions UNION ALL SELECT player, created_at FROM submissions)
+    WHERE player LIKE '0x%' AND length(player) = 42 GROUP BY player`);
   return client;
 }
 
@@ -87,9 +108,14 @@ export async function changePlayer(s: Session, player: string, nextNonce: string
     args: [player, nextNonce, s.tokenHash, s.nonce],
   });
   if (r.rowsAffected === 0) return false;
+  if (player.startsWith("0x")) await client.execute({ sql: "INSERT OR IGNORE INTO users (wallet, created_at) VALUES (?, ?)", args: [player, Date.now()] });
   // Misafirken gönderilenler cüzdana geçer.
   if (s.player.startsWith("guest:") && !player.startsWith("guest:")) {
-    await client.execute({ sql: "UPDATE submissions SET player = ? WHERE player = ?", args: [player, s.player] });
+    await client.batch([
+      { sql: "UPDATE submissions SET player = ? WHERE player = ?", args: [player, s.player] },
+      // Cüzdanda aynı indirimin açık kodu varsa misafirinki olduğu yerde kalır.
+      { sql: "UPDATE OR IGNORE coupons SET player = ? WHERE player = ?", args: [player, s.player] },
+    ], "write");
   }
   return true;
 }
@@ -193,6 +219,16 @@ export async function castVote(id: number, voter: string, yes: boolean): Promise
   return inserted.rowsAffected > 0;
 }
 
+/** Sunum onayı. false: gönderim bu oyuncunun değil, zaten onaylı ya da görev başka fotoğrafla dolu. */
+export async function approveByHand(id: number, player: string): Promise<boolean> {
+  const r = await (await db()).execute({
+    sql: `UPDATE OR IGNORE submissions SET stage = 'approved', data = json_set(data, '$.manual', json('true'))
+      WHERE id = ? AND player = ? AND stage IN ('peers', 'rejected')`,
+    args: [id, player],
+  });
+  return r.rowsAffected > 0;
+}
+
 /** false: ödül zaten ödenmiş ya da aynı işlem başka bir ödülde kullanılmış. */
 export async function recordPayment(id: number, tx: string): Promise<boolean> {
   const r = await (await db()).execute({
@@ -202,6 +238,126 @@ export async function recordPayment(id: number, tx: string): Promise<boolean> {
     args: [tx.toLowerCase(), id, tx.toLowerCase()],
   });
   return r.rowsAffected > 0;
+}
+
+export type Bank = { address: Address; key: Hex };
+
+export async function getBank(): Promise<Bank | null> {
+  const { rows } = await (await db()).execute("SELECT address, private_key FROM bank");
+  return rows[0] ? { address: rows[0].address as Address, key: rows[0].private_key as Hex } : null;
+}
+
+/** Ana hesap zaten varsa ona dokunmaz. */
+export async function createBank(address: string, key: Hex): Promise<void> {
+  await (await db()).execute({
+    sql: "INSERT OR IGNORE INTO bank (id, address, private_key, created_at) VALUES (1, ?, ?, ?)",
+    args: [address, key, Date.now()],
+  });
+}
+
+export async function listUsers(): Promise<string[]> {
+  const { rows } = await (await db()).execute("SELECT wallet FROM users ORDER BY created_at");
+  return rows.map((r) => String(r.wallet));
+}
+
+export type Due = { id: number; to: Address; reward: string; raw: Hex | null; tx: Hash | null; nonce: number; signedAt: number };
+
+/** Ödenecek ödüller. Yalnızca gönderirken bildirilen ve imzayla doğrulanan cüzdana ödenir. */
+export async function duePayouts(): Promise<Due[]> {
+  const { rows } = await (await db()).execute(`SELECT s.id, s.player, json_extract(s.data, '$.reward') AS reward, p.raw, p.tx, p.nonce, p.signed_at
+    FROM submissions s LEFT JOIN payouts p ON p.submission_id = s.id
+    WHERE s.stage = 'approved' AND json_extract(s.data, '$.paidTx') IS NULL
+      AND lower(json_extract(s.data, '$.wallet')) = lower(s.player) ORDER BY s.id`);
+  return rows.map((r) => ({
+    id: Number(r.id), to: r.player as Address, reward: String(r.reward),
+    raw: r.raw as Hex | null, tx: r.tx as Hash | null, nonce: Number(r.nonce ?? 0), signedAt: Number(r.signed_at ?? 0),
+  }));
+}
+
+/** false: bu ödül için zaten imzalı bir ödeme var. */
+export async function savePayout(id: number, p: { raw: Hex; tx: Hash; nonce: number }): Promise<boolean> {
+  const r = await (await db()).execute({
+    sql: "INSERT OR IGNORE INTO payouts (submission_id, tx, raw, nonce, signed_at) VALUES (?, ?, ?, ?, ?)",
+    args: [id, p.tx, p.raw, p.nonce, Date.now()],
+  });
+  return r.rowsAffected > 0;
+}
+
+export async function dropPayout(id: number, tx: Hash): Promise<void> {
+  await (await db()).execute({ sql: "DELETE FROM payouts WHERE submission_id = ? AND tx = ?", args: [id, tx] });
+}
+
+// ─────────────────────────── Kapaklar ve indirimler ───────────────────────────
+
+export async function listCovers(): Promise<Record<string, string>> {
+  const { rows } = await (await db()).execute("SELECT venue_id, photo_hash FROM covers");
+  return Object.fromEntries(rows.map((r) => [String(r.venue_id), `/api/photos/${r.photo_hash}`]));
+}
+
+export async function setCover(venueId: string, photo: { hash: string; type: string; bytes: Uint8Array }): Promise<void> {
+  await (await db()).batch(
+    [
+      { sql: "INSERT OR IGNORE INTO photos (hash, type, bytes) VALUES (?, ?, ?)", args: [photo.hash, photo.type, photo.bytes] },
+      { sql: "INSERT INTO covers (venue_id, photo_hash) VALUES (?, ?) ON CONFLICT (venue_id) DO UPDATE SET photo_hash = excluded.photo_hash", args: [venueId, photo.hash] },
+    ],
+    "write",
+  );
+}
+
+export async function listOffers(): Promise<Offer[]> {
+  const { rows } = await (await db()).execute("SELECT id, venue_id, title, cost FROM offers ORDER BY cost, created_at");
+  return rows.map((r) => ({ id: String(r.id), venueId: String(r.venue_id), title: String(r.title), cost: Number(r.cost) }));
+}
+
+export async function addOffer(o: Offer): Promise<void> {
+  await (await db()).execute({ sql: "INSERT INTO offers (id, venue_id, title, cost, created_at) VALUES (?, ?, ?, ?, ?)", args: [o.id, o.venueId, o.title, o.cost, Date.now()] });
+}
+
+/** Onaylanan fotoğrafların puanından harcananlar düşülür. */
+const BALANCE = `((SELECT COALESCE(SUM(json_extract(data, '$.points')), 0) FROM submissions WHERE player = ? AND stage = 'approved')
+  - (SELECT COALESCE(SUM(cost), 0) FROM coupons WHERE player = ?))`;
+
+export async function pointsOf(player: string): Promise<number> {
+  const { rows } = await (await db()).execute({ sql: `SELECT ${BALANCE} AS points`, args: [player, player] });
+  return Number(rows[0].points);
+}
+
+export async function listCoupons(player: string): Promise<Coupon[]> {
+  const { rows } = await (await db()).execute({
+    sql: "SELECT c.code, c.offer_id, c.used_at, o.venue_id, o.title FROM coupons c JOIN offers o ON o.id = c.offer_id WHERE c.player = ? ORDER BY c.created_at DESC",
+    args: [player],
+  });
+  return rows.map((r) => ({ code: String(r.code), offerId: String(r.offer_id), venueId: String(r.venue_id), title: String(r.title), used: r.used_at !== null }));
+}
+
+// Kasada karışan harf ve rakamlar yok: 0/O, 1/I/L
+const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/** Puan yetiyorsa harcar ve kod verir; denetim ve harcama tek işlemdir. */
+export async function redeem(offerId: string, player: string): Promise<{ code: string } | "missing" | "points" | "open"> {
+  const client = await db();
+  const code = Array.from({ length: 6 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
+  const r = await client.execute({
+    sql: `INSERT OR IGNORE INTO coupons (code, offer_id, player, cost, created_at)
+      SELECT ?, id, ?, cost, ? FROM offers WHERE id = ? AND ${BALANCE} >= cost`,
+    args: [code, player, Date.now(), offerId, player, player],
+  });
+  if (r.rowsAffected > 0) return { code };
+  const { rows } = await client.execute({
+    sql: "SELECT EXISTS (SELECT 1 FROM coupons WHERE offer_id = offers.id AND player = ? AND used_at IS NULL) AS open FROM offers WHERE id = ?",
+    args: [player, offerId],
+  });
+  return !rows[0] ? "missing" : rows[0].open ? "open" : "points";
+}
+
+/** Kod bu mekana aitse ve ilk kez geçiyorsa indirimin adını döner. */
+export async function spendCoupon(venueId: string, code: string): Promise<string | null> {
+  const { rows } = await (await db()).execute({
+    sql: `UPDATE coupons SET used_at = ? WHERE code = ? AND used_at IS NULL AND offer_id IN (SELECT id FROM offers WHERE venue_id = ?)
+      RETURNING (SELECT title FROM offers WHERE id = offer_id) AS title`,
+    args: [Date.now(), code, venueId],
+  });
+  return rows[0] ? String(rows[0].title) : null;
 }
 
 export async function getPhoto(hash: string): Promise<{ type: string; bytes: ArrayBuffer } | null> {

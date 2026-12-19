@@ -186,7 +186,7 @@ const SCENE_ALT: Record<SceneKind, string> = {
 
 export function PhotoScene({ kind, name = "", className }: { kind: SceneKind; name?: string; className?: string }) {
   return (
-    <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" className={className} role="img" aria-label={`Temsili çizim: ${SCENE_ALT[kind]}`}>
+    <svg viewBox="0 0 320 200" preserveAspectRatio={kind === "facade" ? "xMidYMin slice" : "xMidYMid slice"} className={className} role="img" aria-label={`Temsili çizim: ${SCENE_ALT[kind]}`}>
       {kind === "facade" ? <Facade name={name} /> : SCENES[kind]}
     </svg>
   );

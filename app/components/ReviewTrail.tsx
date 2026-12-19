@@ -40,7 +40,7 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
   const at = (i: number, mark: Mark): Mark => (revealed > i ? mark : revealed === i ? "busy" : "wait");
   const pass = (n: number): Mark => (n >= FAIL_SCORE ? "ok" : "bad");
   const stage = submission?.stage;
-  const needsPeers = !!submission && (stage === "peers" || submission.yes + submission.no > 0);
+  const needsPeers = !!submission && !submission.manual && (stage === "peers" || submission.yes + submission.no > 0);
   const yes = submission?.yes ?? 0;
 
   return (
@@ -82,16 +82,16 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
         {!submission ? (
           <p className="text-sm text-faint">Skora göre belli olacak</p>
         ) : !needsPeers ? (
-          <p className="text-sm text-soft">{stage === "rejected" ? "Yapay zeka reddettiği için oylanmadı" : "Gerek kalmadı, skor eşiği geçti"}</p>
+          <p className="text-sm text-soft">{submission.manual ? "Sunum için elle onaylandı" : stage === "rejected" ? "Yapay zeka reddettiği için oylanmadı" : "Gerek kalmadı, skor eşiği geçti"}</p>
         ) : (
           <>
             <p className="text-sm leading-5 text-soft">
               {verdict.checked === false
                 ? "Karar kullanıcılarda"
-                : verdict.webRefs === 0
-                ? "İnternette eşleşen fotoğraf bulunamadı, karar kullanıcılarda"
                 : verdict.located === false
-                  ? "Cihaz konumu alınamadı, karar kullanıcılarda"
+                  ? "Konumun doğrulanamadı, karar kullanıcılarda"
+                  : verdict.webRefs === 0 && verdict.score >= PASS_SCORE
+                  ? "İnternette eşleşen fotoğraf bulunamadı, karar kullanıcılarda"
                   : "Skor eşiğin altında, karar kullanıcılarda"}
             </p>
             <ul className="mt-1">

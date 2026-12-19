@@ -8,7 +8,8 @@ import type { Photo, Subject } from "./vlm";
 
 // Yoğun saatlerde ana model 503 dönebiliyor; sıradaki denenir.
 const MODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ["gemini-helium", "gemini-3.5-flash-lite"];
-const TIMEOUT = 20_000;
+const TIMEOUT = 40_000;
+const HEDGE = 8_000;
 
 const SCHEMA = {
   type: "object",
@@ -70,16 +71,27 @@ export async function judgeWithGemini(photo: Photo, s: Subject): Promise<VlmResu
       ...references.flatMap((r, i) => [text(`Karşılaştırma fotoğrafı ${i + 1}: ${JSON.stringify({ baslik: r.title, sayfa: r.page })}`), image(r)]),
     ],
   };
-  let failure: unknown;
-  for (const model of MODELS) {
+  const ask = async (model: string) => {
     try {
-      const { status, output_text } = await client.interactions.create({ ...request, model }, { timeout: TIMEOUT, maxRetries: 0 });
+      const { status, output_text } = await client!.interactions.create({ ...request, model }, { timeout: TIMEOUT, maxRetries: 0 });
       if (status !== "completed" || !output_text) throw new Error(`Gemini yanıtı tamamlanmadı: ${status}`);
       return toResult(JSON.parse(output_text) as PhotoJudgement, references.map((r) => r.page));
     } catch (e) {
       console.error(`${model} yanıt vermedi:`, e instanceof Error ? e.message : e);
-      failure = e;
+      throw e;
     }
-  }
-  throw failure;
+  };
+  const [main, backup] = MODELS;
+  const first = ask(main);
+  if (!backup) return first;
+  // Ana model hata verirse hemen, gecikirse HEDGE sonunda yedek de sorulur; ilk gelen yanıt geçerlidir.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const answered = await Promise.race([first.then(() => true, () => false), new Promise<false>((r) => { timer = setTimeout(() => r(false), HEDGE); })]);
+  clearTimeout(timer);
+  if (answered) return first;
+  return Promise.any([first, ask(backup)]).catch(async () => {
+    // İkisi de doluysa yoğunluk çoğu zaman birkaç saniyede geçer.
+    await new Promise((r) => setTimeout(r, 3000));
+    return Promise.any([ask(main), ask(backup)]);
+  });
 }

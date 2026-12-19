@@ -24,11 +24,14 @@ export const PASS_SCORE = 85;
 export const FAIL_SCORE = 50;
 export const PEERS_NEEDED = 2;
 
-/** Ödeme kararı. İnternette eşleşme ya da cihaz konumu yoksa skor ne olursa olsun iki kişinin onayı gerekir. */
-export function decide(v: Verdict): Stage {
+/**
+ * Ödeme kararı. İnternette eşleşme ya da cihaz konumu yoksa skor ne olursa olsun iki kişinin onayı gerekir.
+ * `aiApproves`: internette eşleşme aranmaz, yapay zekanın yüksek skoru tek başına yeter. Konum yine şarttır.
+ */
+export function decide(v: Verdict, aiApproves = false): Stage {
   if (v.checked === false) return "peers";
   if (v.constraint < FAIL_SCORE || v.place < FAIL_SCORE || v.truth < FAIL_SCORE) return "rejected";
-  if (v.webRefs === 0 || v.located === false || v.score < PASS_SCORE) return "peers";
+  if ((v.webRefs === 0 && !aiApproves) || v.located === false || v.score < PASS_SCORE) return "peers";
   return "approved";
 }
 
@@ -63,13 +66,16 @@ export function toVerdict(raw: VlmResult, venue: Point, device: DeviceLocation |
   const constraint = percent(raw.constraint);
   const truth = raw.screen_or_copy ? Math.min(percent(raw.truth), 10) : percent(raw.truth);
   let place = percent(raw.place);
-  if (device) {
-    const near = distance(device, venue) <= NEAR_M + Math.min(Math.max(device.accuracy, 0), NEAR_M);
+  // Hata payı mekanı da kapsayan kaba konum ne yakın ne uzak demektir: izin yokmuş gibi davranılır, ödül kendiliğinden çıkmaz.
+  const away = device ? distance(device, venue) : 0;
+  const near = !!device && away <= NEAR_M + Math.min(Math.max(device.accuracy, 0), NEAR_M);
+  const located = near || (!!device && away > NEAR_M + device.accuracy);
+  if (located) {
     if (!near) place = Math.min(place, 10);
     // Model başka bir yer gördüyse yakın olmak bunu düzeltmez.
     else if (place >= FAIL_SCORE) place = Math.round((place + 100) / 2);
   }
-  return { constraint, place, truth, webRefs: raw.matching_sources.length, score: scoreOf(constraint, place, truth), located: device !== null, reason: raw.reason };
+  return { constraint, place, truth, webRefs: raw.matching_sources.length, score: scoreOf(constraint, place, truth), located, reason: raw.reason };
 }
 
 /** Anahtar yokken: puan uydurulmaz, kararı iki kişi verir. */

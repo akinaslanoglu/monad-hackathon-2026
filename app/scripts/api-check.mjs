@@ -14,7 +14,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 async function start(env) {
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-    env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", BRAVE_SEARCH_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", DEMO_MODE: "1", ...env },
+    env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", BRAVE_SEARCH_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", AI_APPROVES: "", MANUAL_APPROVE: "", DEMO_MODE: "1", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((ok, no) => {
@@ -121,6 +121,7 @@ test("ortak oyun", { timeout: 120_000 }, async (t) => {
     const { nonce } = await ali.state();
     const thief = privateKeyToAccount(generatePrivateKey());
     const address = account.address;
+    assert.equal((await ali.link({ address })).status, 400, "açık olmayan sunucuda imzasız geçmez");
     assert.equal((await ali.link({ address, signature: await thief.signMessage({ message: message(address, nonce) }) })).status, 401);
     assert.equal((await ali.link({ address, signature: await account.signMessage({ message: message(address, nonce, "sahte.site") }) })).status, 401);
     const signature = await account.signMessage({ message: message(address, nonce) });

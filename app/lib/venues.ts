@@ -2,8 +2,8 @@ import type { Category } from "./categories";
 
 // VENUES örnek veridir: adlar, şifreler ve ağlar kurgu. Kullanıcının eklediği mekanlar newVenue ile kurulur.
 
-/** Bilginin nasıl doğrulandığı: yapay zeka tek başına, iki kişi onayıyla, ya da henüz doğrulanmadı. */
-export type Proof = "ai" | "peers" | null;
+/** Bilginin nasıl doğrulandığı: yapay zeka tek başına, iki kişi onayıyla, sunumda elle, ya da henüz doğrulanmadı. */
+export type Proof = "ai" | "peers" | "manual" | null;
 
 export type SceneKind = "window" | "bench" | "counter" | "column" | "floor" | "facade" | "menu" | "tables";
 export type PlanKind = "corner" | "long" | "hall";

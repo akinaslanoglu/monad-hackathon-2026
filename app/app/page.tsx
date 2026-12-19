@@ -1,10 +1,12 @@
 "use client";
 
-import { Camera, Flag, LocateFixed, MapPin, Plus, UserCheck } from "lucide-react";
+import { Camera, Flag, LocateFixed, MapPin, Plus, UserCheck, Wallet } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { AccountsBoard } from "@/components/Accounts";
 import { AddVenue, type VenueForm } from "@/components/AddVenue";
 import { TaskBoard, TerritoryBoard, VerifyBoard } from "@/components/Boards";
+import { Modal } from "@/components/Modal";
 import { ProofFlow } from "@/components/ProofFlow";
 import { Button } from "@/components/ui";
 import { VenueDetail } from "@/components/VenueDetail";
@@ -27,6 +29,7 @@ const MENU = [
   { id: "tasks", label: "Görevler", Icon: Camera },
   { id: "verify", label: "Doğrula", Icon: UserCheck },
   { id: "territory", label: "Hakimiyet", Icon: Flag },
+  { id: "accounts", label: "Hesaplar", Icon: Wallet },
 ] as const;
 
 const EMPTY_FORM: VenueForm = { name: "", category: "cafe", street: "" };
@@ -34,7 +37,7 @@ const EMPTY_FORM: VenueForm = { name: "", category: "cafe", street: "" };
 type Tab = (typeof MENU)[number]["id"];
 
 export default function Home() {
-  const { venues, submissions, scores, tasks, live, demo, canPlay, offline, submit, paid, vote, voting, voteError } = useVibeStore();
+  const { venues, submissions, scores, tasks, live, demo, canPlay, offline, submit, approve, paid, vote, voting, voteError } = useVibeStore();
   const [tab, setTab] = useState<Tab>("venues");
   const [venueId, setVenueId] = useState<string | null>(null);
   const [task, setTask] = useState<Task | null>(null);
@@ -65,6 +68,10 @@ export default function Home() {
     go("venues");
     setVenueId(id);
   }
+  function closeVenue() {
+    setVenueId(null);
+    setTask(null);
+  }
   function flyToVenue(id: string) {
     const v = venues.find((x) => x.id === id);
     if (v) setFocus({ lat: v.lat, lng: v.lng });
@@ -79,7 +86,6 @@ export default function Home() {
   }
   function prove(t: Task) {
     if (t.venueId !== venueId) flyToVenue(t.venueId);
-    setTab("venues");
     setVenueId(t.venueId);
     setTask(t);
   }
@@ -89,8 +95,38 @@ export default function Home() {
     setTask(venueTask(v));
   }
   const demoVote = (id: number) => vote({ id, yes: true, demo: true });
+  const approveSent = approve && (async (id: number) => {
+    await approve(id);
+    if (adding) setDraft(null);
+  });
 
-  const panel = task ? `t:${targetKey(task.venueId, task.target)}` : venue ? `v:${venue.id}` : tab;
+  const proof = task && venue && (
+    <ProofFlow
+      task={task}
+      venue={venue}
+      submissions={submissions}
+      live={live}
+      demo={demo}
+      canPlay={canPlay}
+      onBack={() => {
+        setTask(null);
+        setAdding(null);
+      }}
+      onSubmit={async (p) => {
+        const sent = await submit({ task, venue, ...p });
+        if (adding) {
+          setForm(EMPTY_FORM);
+          // Onaylandıysa yerini mekanın kendi plakası alır; oylamadaysa iğne haritada kalır.
+          if (sent.stage === "approved") setDraft(null);
+        }
+        return sent;
+      }}
+      onApprove={approveSent}
+      onDemoVote={demoVote}
+      onPaid={paid}
+      onDone={openVenue}
+    />
+  );
 
   return (
     <div className="flex h-dvh flex-col-reverse md:flex-row">
@@ -131,44 +167,21 @@ export default function Home() {
       </nav>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
-        <main className={`min-h-0 overflow-y-auto border-line bg-page max-md:flex-1 md:w-[372px] md:shrink-0 md:border-r ${venue ? "xl:w-[440px]" : ""}`}>
+        <main className="min-h-0 overflow-y-auto border-line bg-page max-md:flex-1 md:w-[372px] md:shrink-0 md:border-r">
           {offline && <p role="alert" className="bg-surface px-5 py-2 text-[13px] text-bad">{offline}</p>}
-          <div key={panel} className="rise">
-            {task && venue ? (
-              <ProofFlow
-                task={task}
-                venue={venue}
-                submissions={submissions}
-                live={live}
-                demo={demo}
-                canPlay={canPlay}
-                onBack={() => {
-                  setTask(null);
-                  setAdding(null);
-                }}
-                onSubmit={async (p) => {
-                  const sent = await submit({ task, venue, ...p });
-                  if (adding) {
-                    setForm(EMPTY_FORM);
-                    // Onaylandıysa yerini mekanın kendi plakası alır; oylamadaysa iğne haritada kalır.
-                    if (sent.stage === "approved") setDraft(null);
-                  }
-                  return sent;
-                }}
-                onDemoVote={demoVote}
-                onPaid={paid}
-                onDone={openVenue}
-              />
+          <div key={adding ? "adding" : tab} className="rise">
+            {adding && proof ? (
+              proof
             ) : tab === "add" ? (
               <AddVenue form={form} draft={draft} onForm={setForm} onLocate={() => locate(setDraft)} onNext={startAdding} />
-            ) : venue ? (
-              <VenueDetail venue={venue} tasks={tasks} onBack={() => setVenueId(null)} onProve={prove} />
             ) : tab === "venues" ? (
               <VenueList venues={venues} tasks={tasks} onOpen={openVenue} />
             ) : tab === "tasks" ? (
               <TaskBoard tasks={tasks} venues={venues} onProve={prove} />
             ) : tab === "verify" ? (
-              <VerifyBoard submissions={submissions} canPlay={canPlay} voting={voting} error={voteError} onVote={(id, yes) => vote({ id, yes })} onDemoVote={demo ? demoVote : undefined} onPaid={paid} />
+              <VerifyBoard submissions={submissions} canPlay={canPlay} voting={voting} error={voteError} onVote={(id, yes) => vote({ id, yes })} onApprove={approve} onDemoVote={demo ? demoVote : undefined} onPaid={paid} />
+            ) : tab === "accounts" ? (
+              <AccountsBoard onOpen={openVenue} />
             ) : (
               <TerritoryBoard scores={scores} venues={venues} submissions={submissions} onOpen={openVenue} />
             )}
@@ -199,6 +212,12 @@ export default function Home() {
           </div>
         </section>
       </div>
+
+      {venue && !adding && (
+        <Modal label={venue.name} page={task ? targetKey(task.venueId, task.target) : venue.id} onClose={closeVenue} onBack={task ? () => setTask(null) : undefined}>
+          {proof || <VenueDetail venue={venue} tasks={tasks} onClose={closeVenue} onProve={prove} />}
+        </Modal>
+      )}
     </div>
   );
 }

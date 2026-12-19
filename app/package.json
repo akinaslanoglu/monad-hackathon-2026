@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test",
-    "test:api": "node --test scripts/api-check.mjs"
+    "test:api": "node --test scripts/api-check.mjs scripts/bank-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

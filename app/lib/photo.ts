@@ -20,5 +20,10 @@ export async function shrink(photo: File): Promise<Blob> {
 export const locateDevice = () =>
   new Promise<GeolocationCoordinates | null>((done) => {
     if (!navigator.geolocation) return done(null);
-    navigator.geolocation.getCurrentPosition((p) => done(p.coords), () => done(null), { enableHighAccuracy: true, timeout: 10_000 });
+    const ok = (p: GeolocationPosition) => done(p.coords);
+    // Bilgisayarda GPS yoktur: hassas konum gelmezse ağdan bulunan kaba konum denenir.
+    navigator.geolocation.getCurrentPosition(ok, (e) => {
+      if (e.code === e.PERMISSION_DENIED) return done(null);
+      navigator.geolocation.getCurrentPosition(ok, () => done(null), { timeout: 8_000, maximumAge: 300_000 });
+    }, { enableHighAccuracy: true, timeout: 8_000, maximumAge: 60_000 });
   });

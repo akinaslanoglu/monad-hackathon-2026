@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Camera } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import type { Claim, Submission } from "@/lib/store";
+import { type Claim, type Submission, useGame } from "@/lib/store";
 import { type Task, TRAIT_LABEL, type Venue } from "@/lib/venues";
 import type { DemoCase, Verdict } from "@/lib/verify";
 import { useConnection } from "wagmi";
@@ -22,6 +22,7 @@ export function ProofFlow({
   onBack,
   onSubmit,
   onDemoVote,
+  onApprove,
   onPaid,
   onDone,
 }: {
@@ -35,10 +36,16 @@ export function ProofFlow({
   onBack: () => void;
   onSubmit: (p: { photo: File; claim: Claim; demo: DemoCase; wallet?: string }) => Promise<Submission>;
   onDemoVote: (id: number) => void;
+  /** Yalnızca sunum onayı açıksa verilir */
+  onApprove?: (id: number) => Promise<void>;
   onPaid: (id: number, tx: string) => Promise<void>;
   onDone: (venueId: string) => void;
 }) {
-  const { address } = useConnection();
+  const connected = useConnection().address;
+  const game = useGame().data;
+  const address = game?.wallet ?? undefined;
+  // Ödül, doğrulanan cüzdana gider: yalnızca bağlanmak yetmez.
+  const problem = game && !address && connected && !game.openLogin ? "Önce Cüzdanı doğrula düğmesine bas" : null;
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +113,7 @@ export function ProofFlow({
   }
 
   return (
-    <div className="pb-6">
+    <div className="mx-auto max-w-[600px] pb-6">
       <header className="px-5 pb-4 pt-3">
         <button type="button" onClick={onBack} className="-ml-2 inline-flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-soft transition-colors duration-150 hover:bg-raised hover:text-ink">
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
@@ -178,12 +185,14 @@ export function ProofFlow({
           </fieldset>}
 
           <p className="text-center text-xs text-soft">
-            {address ? <>Ödül bu cüzdana gidecek: <span className="font-mono">{address.slice(0, 6)}…{address.slice(-4)}</span></> : "Ödülü alabilmek için önce MetaMask’ı bağla"}
+            {problem ? null : address ? <>Ödül bu cüzdana gidecek: <span className="font-mono">{address.slice(0, 6)}…{address.slice(-4)}</span></> : "Ödülü alabilmek için önce Hesaplar’dan cüzdanını ekle"}
           </p>
-          <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || busy}>{busy ? (live ? "Yapay zeka inceliyor…" : "Gönderiliyor…") : "İncelemeye gönder"}</Button>
-          {live !== null && !canPlay && <p role="alert" className="text-center text-[13px] text-bad">Göndermek için önce cüzdanını bağla ve doğrula</p>}
+          <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || !!problem || busy}>{busy ? (live ? "Yapay zeka inceliyor…" : "Gönderiliyor…") : "İncelemeye gönder"}</Button>
+          {problem && !busy && <p role="alert" className="text-center text-[13px] leading-5 text-bad">{problem}</p>}
+          {live !== null && !canPlay && !problem && <p role="alert" className="text-center text-[13px] text-bad">Göndermek için önce cüzdanını bağla ve doğrula</p>}
           {live === false && !demo && <p className="text-center text-[13px] leading-5 text-soft">Yapay zeka şu an kapalı, fotoğrafını iki kişi onaylarsa ödül açılır</p>}
-          {live && canPlay && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
+          {busy && live && <p role="status" className="text-center text-[13px] text-soft">Bu yarım dakika sürebilir, sayfayı kapatma</p>}
+          {live && canPlay && !busy && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
         </form>
       ) : (
         <div className="rise space-y-5 px-5">
@@ -204,8 +213,27 @@ export function ProofFlow({
           {sent && sent.stage === "rejected" && (
             <Button className="w-full" onClick={retry}>Yeni fotoğraf çek</Button>
           )}
+          {sent && onApprove && sent.stage !== "approved" && <ManualApprove onApprove={() => onApprove(sent.id)} />}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Sunum onayı: yapay zekanın kararını değiştirmez, üzerine elle onay yazar. */
+export function ManualApprove({ onApprove }: { onApprove: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function approve() {
+    setBusy(true);
+    setError(null);
+    await onApprove().catch((e: Error) => setError(e.message));
+    setBusy(false);
+  }
+  return (
+    <div>
+      <Button kind="quiet" className="w-full" disabled={busy} onClick={approve}>{busy ? "Onaylanıyor" : "Sunum için elle onayla"}</Button>
+      {error && <p role="alert" className="mt-2 text-[13px] text-bad">{error}</p>}
     </div>
   );
 }

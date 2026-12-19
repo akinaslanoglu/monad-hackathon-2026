@@ -19,7 +19,7 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /** Ortak oyun durumu; başka telefonlardaki değişiklikler birkaç saniyede görünür. */
 export const useGame = () => useQuery({ queryKey: KEY, queryFn: () => call<GameState>("/api/state"), refetchInterval: 3000 });
@@ -67,6 +67,12 @@ export function useVibeStore() {
     return sent;
   }
 
+  /** Sunum: kendi fotoğrafını elle onaylar */
+  async function approve(id: number) {
+    await call<Submission>(`/api/submissions/${id}/approve`, { method: "POST" });
+    await refresh();
+  }
+
   /** İşlemi sunucuya bildirir; RPC'ye geç düşebildiği için birkaç kez dener. */
   async function paid(id: number, tx: string) {
     for (let left = 4; ; left--) {
@@ -80,5 +86,5 @@ export function useVibeStore() {
     }
   }
 
-  return { venues, submissions, scores, tasks, live, demo: demoMode, canPlay, offline: error?.message ?? null, submit, paid, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
+  return { venues, submissions, scores, tasks, live, demo: demoMode, canPlay, offline: error?.message ?? null, submit, approve: data?.manualApprove ? approve : undefined, paid, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
 }

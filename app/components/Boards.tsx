@@ -5,6 +5,7 @@ import { type Scores, type Submission, leaderOf } from "@/lib/store";
 import { type Task, type Venue, targetKey } from "@/lib/venues";
 import { PEERS_NEEDED } from "@/lib/verify";
 import { VenuePhoto } from "./PhotoScene";
+import { ManualApprove } from "./ProofFlow";
 import { RewardPayout } from "./RewardPayout";
 import { ReviewTrail } from "./ReviewTrail";
 import { TaskCard } from "./TaskCard";
@@ -39,6 +40,7 @@ export function VerifyBoard({
   voting,
   error,
   onVote,
+  onApprove,
   onDemoVote,
   onPaid,
 }: {
@@ -48,6 +50,8 @@ export function VerifyBoard({
   voting: boolean;
   error: string | null;
   onVote: (id: number, yes: boolean) => void;
+  /** Yalnızca sunum onayı açıksa verilir */
+  onApprove?: (id: number) => Promise<void>;
   /** Yalnızca demo modunda verilir */
   onDemoVote?: (id: number) => void;
   onPaid: (id: number, tx: string) => Promise<void>;
@@ -99,7 +103,7 @@ export function VerifyBoard({
           <section>
             <h2 className="mb-2 mt-6 text-[15px] font-medium">Gönderdiklerin</h2>
             <div className="space-y-2">
-              {mine.map((s) => <MineCard key={s.id} s={s} venue={s.venueName} onDemoVote={onDemoVote} onPaid={onPaid} />)}
+              {mine.map((s) => <MineCard key={s.id} s={s} venue={s.venueName} onApprove={onApprove} onDemoVote={onDemoVote} onPaid={onPaid} />)}
             </div>
           </section>
         )}
@@ -120,12 +124,12 @@ function claimText({ claim }: Submission) {
 }
 
 function stageText(s: Submission) {
-  if (s.stage === "approved") return "Onaylandı";
+  if (s.stage === "approved") return s.manual ? "Elle onaylandı" : "Onaylandı";
   if (s.stage === "rejected") return "Reddedildi";
   return `${s.yes}/${PEERS_NEEDED} onay, bekliyor`;
 }
 
-function MineCard({ s, venue, onDemoVote, onPaid }: { s: Submission; venue: string; onDemoVote?: (id: number) => void; onPaid: (id: number, tx: string) => Promise<void> }) {
+function MineCard({ s, venue, onApprove, onDemoVote, onPaid }: { s: Submission; venue: string; onApprove?: (id: number) => Promise<void>; onDemoVote?: (id: number) => void; onPaid: (id: number, tx: string) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-2xl border border-line bg-surface">
@@ -143,6 +147,7 @@ function MineCard({ s, venue, onDemoVote, onPaid }: { s: Submission; venue: stri
           {s.stage === "peers" && onDemoVote && (
             <Button kind="quiet" className="mt-4 w-full" onClick={() => onDemoVote(s.id)}>Demo: bir kişi onaylasın</Button>
           )}
+          {onApprove && s.stage !== "approved" && <div className="mt-4"><ManualApprove onApprove={() => onApprove(s.id)} /></div>}
           {s.stage === "approved" && <div className="mt-4"><RewardPayout submission={s} onPaid={(tx) => onPaid(s.id, tx)} /></div>}
         </div>
       )}

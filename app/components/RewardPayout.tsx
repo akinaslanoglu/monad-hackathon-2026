@@ -5,7 +5,7 @@ import { useState } from "react";
 import { formatEther, parseEther } from "viem";
 import { useBalance, useConnection, usePublicClient, useSendTransaction } from "wagmi";
 import { activeChain, explorer } from "@/lib/config";
-import type { Submission } from "@/lib/store";
+import { type Submission, useGame } from "@/lib/store";
 import { Button } from "./ui";
 
 const mon = (wei?: bigint) =>
@@ -16,11 +16,43 @@ function useMon(address?: `0x${string}`) {
   return useBalance({ address, chainId: activeChain.id, query: { enabled: !!address, refetchInterval: 3000 } }).data?.value;
 }
 
+type Props = { submission: Submission; onPaid: (tx: `0x${string}`) => Promise<void> };
+
+/** Ana banka açıksa ödül kendiliğinden gelir, değilse görev sahibi elle öder. */
+export function RewardPayout(props: Props) {
+  const { data } = useGame();
+  if (!data) return null;
+  return data.bank ? <BankPayout submission={props.submission} empty={data.bankEmpty} verified={data.wallet} /> : <ManualPayout {...props} />;
+}
+
+function BankPayout({ submission: s, empty, verified }: { submission: Submission; empty: boolean; verified: string | null }) {
+  const balance = useMon(s.wallet);
+  if (!s.wallet) return <p className="rounded-xl bg-raised p-3 text-[13px] leading-5 text-soft">Kanıt gönderilirken cüzdan bağlı değildi, ödül adresi yok.</p>;
+  const txUrl = s.paidTx ? explorer("tx", s.paidTx) : undefined;
+  const ready = !s.mine || verified?.toLowerCase() === s.wallet.toLowerCase();
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3">
+      <p role="status" className="text-sm font-medium leading-5 text-tq-deep">
+        {s.paidTx ? `${s.reward} MON hesabına geçti` : !ready ? "Ödülünü almak için cüzdanını doğrula" : empty ? "Ödülün sırada, kısa süre sonra gelecek" : `${s.reward} MON hesabına gönderiliyor…`}
+      </p>
+      <p className="flex justify-between gap-3 text-[13px] leading-5 text-soft">
+        <span>Bakiye <span className="font-mono">{short(s.wallet)}</span></span>
+        <span className="tabular-nums">{mon(balance)} MON</span>
+      </p>
+      {txUrl && (
+        <a href={txUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] underline">
+          İşlemi Monad explorer’da gör <ExternalLink size={12} aria-hidden />
+        </a>
+      )}
+    </div>
+  );
+}
+
 /**
  * Onaylanan kanıtın ödülünü gerçek MON olarak gönderir.
  * Görev sahibi kendi cüzdanından onaylar; iki bakiye de canlı güncellenir.
  */
-export function RewardPayout({ submission: s, onPaid }: { submission: Submission; onPaid: (tx: `0x${string}`) => Promise<void> }) {
+function ManualPayout({ submission: s, onPaid }: Props) {
   const { address, chainId } = useConnection();
   const client = usePublicClient({ chainId: activeChain.id });
   const send = useSendTransaction();

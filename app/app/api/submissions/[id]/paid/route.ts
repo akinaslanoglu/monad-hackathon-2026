@@ -1,10 +1,8 @@
-import { createPublicClient, http, isHash, parseEther } from "viem";
-import { activeChain, monadTransport, useLocal } from "@/lib/chain";
+import { isHash, parseEther } from "viem";
+import { chainClient as client } from "@/lib/bank";
 import { getSubmission, recordPayment } from "@/lib/db";
 import { toView } from "@/lib/game";
 import { fail, readSession } from "@/lib/session";
-
-const client = createPublicClient({ chain: activeChain, transport: useLocal ? http() : monadTransport });
 
 /** Ödemeyi kaydeder. Tarayıcının söylediğine güvenilmez: işlem zincirden okunur. */
 export async function POST(request: Request, ctx: RouteContext<"/api/submissions/[id]/paid">) {
