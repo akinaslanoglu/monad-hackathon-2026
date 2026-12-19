@@ -13,7 +13,6 @@ import { WalletButton } from "@/components/WalletButton";
 import type { LatLng } from "@/components/CityMap";
 import { useVibeStore } from "@/lib/store";
 import { type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
-import { decide } from "@/lib/verify";
 
 // Leaflet tarayıcıda `window` kullanır: sunucu render'ından çıkar.
 const CityMap = dynamic(() => import("@/components/CityMap"), {
@@ -34,7 +33,7 @@ const EMPTY_FORM: VenueForm = { name: "", category: "cafe", street: "" };
 type Tab = (typeof MENU)[number]["id"];
 
 export default function Home() {
-  const { venues, submissions, scores, tasks, dispatch } = useVibeStore();
+  const { venues, submissions, scores, tasks, live, canPlay, offline, submit, vote, voting, voteError } = useVibeStore();
   const [tab, setTab] = useState<Tab>("venues");
   const [venueId, setVenueId] = useState<string | null>(null);
   const [task, setTask] = useState<Task | null>(null);
@@ -91,7 +90,7 @@ export default function Home() {
     setAdding(v);
     setTask(venueTask(v));
   }
-  const demoVote = (id: number) => dispatch({ type: "vote", id, yes: true, demo: true });
+  const demoVote = (id: number) => vote({ id, yes: true, demo: true });
 
   const panel = task ? `t:${targetKey(task.venueId, task.target)}` : venue ? `v:${venue.id}` : tab;
 
@@ -135,28 +134,30 @@ export default function Home() {
 
       <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
         <main className={`min-h-0 overflow-y-auto border-line bg-page max-md:flex-1 md:w-[372px] md:shrink-0 md:border-r ${venue ? "xl:w-[440px]" : ""}`}>
+          {offline && <p role="alert" className="bg-surface px-5 py-2 text-[13px] text-bad">{offline}</p>}
           <div key={panel} className="rise">
             {task && venue ? (
               <ProofFlow
                 task={task}
                 venue={venue}
                 submissions={submissions}
+                live={live}
+                canPlay={canPlay}
                 onBack={() => {
                   setTask(null);
                   setAdding(null);
                 }}
-                onSubmit={(p) => {
-                  const id = Date.now();
-                  dispatch({ type: "submit", id, task, venue, ...p });
+                onSubmit={async (p) => {
+                  const sent = await submit({ task, venue, ...p });
                   if (adding) {
                     setForm(EMPTY_FORM);
                     // Onaylandıysa yerini mekanın kendi plakası alır; oylamadaysa iğne haritada kalır.
-                    if (decide(p.verdict) === "approved") setDraft(null);
+                    if (sent.stage === "approved") setDraft(null);
                   }
-                  return id;
+                  return sent;
                 }}
                 onDemoVote={demoVote}
-                onDone={() => openVenue(venue.id)}
+                onDone={openVenue}
               />
             ) : tab === "add" ? (
               <AddVenue form={form} draft={draft} onForm={setForm} onLocate={() => locate(setDraft)} onNext={startAdding} />
@@ -167,7 +168,7 @@ export default function Home() {
             ) : tab === "tasks" ? (
               <TaskBoard tasks={tasks} venues={venues} onProve={prove} />
             ) : tab === "verify" ? (
-              <VerifyBoard submissions={submissions} onVote={(id, yes) => dispatch({ type: "vote", id, yes })} onDemoVote={demoVote} />
+              <VerifyBoard submissions={submissions} canPlay={canPlay} voting={voting} error={voteError} onVote={(id, yes) => vote({ id, yes })} onDemoVote={live ? undefined : demoVote} />
             ) : (
               <TerritoryBoard scores={scores} venues={venues} submissions={submissions} onOpen={openVenue} />
             )}

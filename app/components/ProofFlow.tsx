@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowLeft, Camera } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { Claim, Submission } from "@/lib/store";
 import { type Task, TRAIT_LABEL, type Venue } from "@/lib/venues";
-import { type DemoCase, type Verdict, inspect, inspectDemo, isLive } from "@/lib/verify";
+import type { DemoCase, Verdict } from "@/lib/verify";
 import { ReviewTrail } from "./ReviewTrail";
 import { Button, Field, inputClass } from "./ui";
 
@@ -14,6 +14,8 @@ export function ProofFlow({
   task,
   venue,
   submissions,
+  live,
+  canPlay,
   onBack,
   onSubmit,
   onDemoVote,
@@ -22,10 +24,13 @@ export function ProofFlow({
   task: Task;
   venue: Venue;
   submissions: Submission[];
+  /** Sunucuda yapay zeka açık mı? null: henüz bilinmiyor */
+  live: boolean | null;
+  canPlay: boolean;
   onBack: () => void;
-  onSubmit: (p: { photo: string; claim: Claim; verdict: Verdict }) => number;
+  onSubmit: (p: { photo: File; claim: Claim; demo: DemoCase }) => Promise<Submission>;
   onDemoVote: (id: number) => void;
-  onDone: () => void;
+  onDone: (venueId: string) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -34,15 +39,9 @@ export function ProofFlow({
   const [shot, setShot] = useState<DemoCase>("real");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [revealed, setRevealed] = useState(0);
-  /** Sunucuda yapay zeka açık mı? null: henüz bilinmiyor */
-  const [live, setLive] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [sentId, setSentId] = useState<number | null>(null);
   const sent = submissions.find((s) => s.id === sentId);
-
-  useEffect(() => {
-    isLive().then(setLive, (e: Error) => setError(e.message));
-  }, []);
 
   const { target } = task;
   const isNewOutlet = target.type === "outlet" && !venue.outlets.some((o) => o.n === target.n);
@@ -74,27 +73,21 @@ export function ProofFlow({
     }
     setError(null);
     setBusy(true);
-    let v: Verdict;
+    let result: Submission;
     try {
-      v = live
-        ? await inspect({
-            photo: file, name: venue.name, street: venue.street, lat: venue.lat, lng: venue.lng, brief: task.brief,
-            claim: Object.entries(claim).map(([k, x]) => `${k}: ${x}`).join(", "),
-          })
-        : // Yeni mekanın internet izi bilinmiyor; demoda örnek sayı kullanılır.
-          inspectDemo(file, target.type === "venue" ? 12 : venue.webRefs, shot);
+      result = await onSubmit({ photo: file, claim, demo: shot });
     } catch (e) {
       setError(e instanceof Error ? e.message : "İnceleme tamamlanamadı, tekrar dene");
       return;
     } finally {
       setBusy(false);
     }
-    setVerdict(v);
+    setVerdict(result.verdict);
     for (let i = 1; i <= 5; i++) {
       await sleep(550);
       setRevealed(i);
     }
-    setSentId(onSubmit({ photo: preview, claim, verdict: v }));
+    setSentId(result.id);
   }
 
   function retry() {
@@ -177,8 +170,9 @@ export function ProofFlow({
             </div>
           </fieldset>}
 
-          <Button type="submit" className="h-11 w-full" disabled={live === null || busy}>{busy ? "Yapay zeka inceliyor…" : "İncelemeye gönder"}</Button>
-          {live && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
+          <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || busy}>{busy ? "Yapay zeka inceliyor…" : "İncelemeye gönder"}</Button>
+          {live !== null && !canPlay && <p role="alert" className="text-center text-[13px] text-bad">Göndermek için önce cüzdanını bağla ve doğrula</p>}
+          {live && canPlay && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
         </form>
       ) : (
         <div className="rise space-y-5 px-5">
@@ -187,12 +181,12 @@ export function ProofFlow({
           <div aria-live="polite">
             <ReviewTrail verdict={verdict} revealed={revealed} submission={sent} />
           </div>
-          {sent?.stage === "peers" && (
+          {sent?.stage === "peers" && !live && (
             <Button kind="quiet" className="w-full" onClick={() => onDemoVote(sent.id)}>Demo: bir kişi onaylasın</Button>
           )}
           {sent?.stage === "approved" && (
             <div>
-              {target.type === "venue" && <Button kind="quiet" className="mb-2 w-full" onClick={onDone}>Mekanı aç</Button>}
+              {target.type === "venue" && <Button kind="quiet" className="mb-2 w-full" onClick={() => onDone(sent.venueId)}>Mekanı aç</Button>}
               <Button className="h-11 w-full" disabled>{sent.reward} MON çek</Button>
               <p className="mt-2 text-center text-xs text-soft">Monad kontratı bağlanınca açılacak</p>
             </div>

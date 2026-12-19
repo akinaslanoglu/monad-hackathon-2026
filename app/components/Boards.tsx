@@ -34,12 +34,20 @@ export function TaskBoard({ tasks, venues, onProve }: { tasks: Task[]; venues: V
 
 export function VerifyBoard({
   submissions,
+  canPlay,
+  voting,
+  error,
   onVote,
   onDemoVote,
 }: {
   submissions: Submission[];
+  canPlay: boolean;
+  /** Oy gönderiliyor */
+  voting: boolean;
+  error: string | null;
   onVote: (id: number, yes: boolean) => void;
-  onDemoVote: (id: number) => void;
+  /** Yalnızca demo modunda verilir */
+  onDemoVote?: (id: number) => void;
 }) {
   const others = submissions.filter((s) => !s.mine);
   const waiting = others.filter((s) => s.stage === "peers" && !s.voted);
@@ -50,6 +58,8 @@ export function VerifyBoard({
     <div className="pb-6">
       <PanelHeader title="Doğrula">İnternette fotoğrafı olmayan mekanlarda karar kullanıcıların, ödül için {PEERS_NEEDED} onay gerekir</PanelHeader>
       <div className="space-y-4 px-5">
+        {!canPlay && waiting.length > 0 && <p className="text-[13px] text-bad">Oy vermek için cüzdanını bağla ve doğrula</p>}
+        {error && <p role="alert" className="text-[13px] text-bad">{error}</p>}
         {waiting.map((s) => (
           <article key={s.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
             <VenuePhoto photo={s.photo} scene={s.scene} alt={`${s.by} kullanıcısının kanıtı`} className="block h-44 w-full" />
@@ -58,9 +68,10 @@ export function VerifyBoard({
               <p className="text-[13px] leading-5 text-soft">
                 Gönderen {s.by} · {s.yes}/{PEERS_NEEDED} onay
               </p>
+              {claimText(s) && <p className="mt-1 break-words text-sm leading-5">{claimText(s)}</p>}
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button onClick={() => onVote(s.id, true)}>Evet, doğru</Button>
-                <Button kind="quiet" onClick={() => onVote(s.id, false)}>Hayır, değil</Button>
+                <Button disabled={!canPlay || voting} onClick={() => onVote(s.id, true)}>Evet, doğru</Button>
+                <Button kind="quiet" disabled={!canPlay || voting} onClick={() => onVote(s.id, false)}>Hayır, değil</Button>
               </div>
             </div>
           </article>
@@ -100,13 +111,18 @@ function question(s: Submission, venue: string) {
   return `${venue} için bu bilgi doğru mu?`;
 }
 
+/** Oylanan bilgi: görmeden doğru olup olmadığına karar verilemez. */
+function claimText({ claim }: Submission) {
+  return claim.ssid ? `Ağ: ${claim.ssid}, şifre: ${claim.pass}` : claim.text;
+}
+
 function stageText(s: Submission) {
   if (s.stage === "approved") return "Onaylandı";
   if (s.stage === "rejected") return "Reddedildi";
   return `${s.yes}/${PEERS_NEEDED} onay, bekliyor`;
 }
 
-function MineCard({ s, venue, onDemoVote }: { s: Submission; venue: string; onDemoVote: (id: number) => void }) {
+function MineCard({ s, venue, onDemoVote }: { s: Submission; venue: string; onDemoVote?: (id: number) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-2xl border border-line bg-surface">
@@ -121,7 +137,7 @@ function MineCard({ s, venue, onDemoVote }: { s: Submission; venue: string; onDe
       {open && (
         <div className="border-t border-line p-4">
           <ReviewTrail verdict={s.verdict} submission={s} />
-          {s.stage === "peers" && (
+          {s.stage === "peers" && onDemoVote && (
             <Button kind="quiet" className="mt-4 w-full" onClick={() => onDemoVote(s.id)}>Demo: bir kişi onaylasın</Button>
           )}
         </div>

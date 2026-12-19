@@ -69,74 +69,13 @@ export function toVerdict(raw: VlmResult, venue: Point, device: DeviceLocation |
   return { constraint, place, truth, webRefs: raw.matching_sources.length, score: scoreOf(constraint, place, truth), located: device !== null, reason: raw.reason };
 }
 
-export type Evidence = {
-  photo: File;
-  name: string;
-  street: string;
-  /** Fotoğrafta aranan şey */
-  brief: string;
-  /** Oyuncunun fotoğrafla birlikte yazdığı bilgi */
-  claim: string;
-  /** Mekanın haritadaki konumu */
-  lat: number;
-  lng: number;
-};
-
-/** Sunucuda yapay zeka anahtarı var mı? Yoksa arayüz demo seçimini gösterir. */
-export async function isLive(): Promise<boolean> {
-  const res = await fetch("/api/inspect");
-  if (!res.ok) throw new Error("Sunucuya ulaşılamadı, sayfayı yenile");
-  return (await res.json()).live;
-}
-
-/** Telefon fotoğrafını küçültür; yükleme hızlanır, sunucu sınırına takılmaz. */
-async function shrink(photo: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(photo).catch(() => {
-    throw new Error("Bu dosya fotoğraf olarak açılamadı");
-  });
-  const k = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * k);
-  canvas.height = Math.round(bitmap.height * k);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.88));
-  if (!blob) throw new Error("Fotoğraf hazırlanamadı");
-  return blob;
-}
-
-const locateDevice = () =>
-  new Promise<GeolocationCoordinates | null>((done) => {
-    if (!navigator.geolocation) return done(null);
-    navigator.geolocation.getCurrentPosition((p) => done(p.coords), () => done(null), { enableHighAccuracy: true, timeout: 10_000 });
-  });
-
-/** Fotoğrafı sunucudaki yapay zekaya inceletir. */
-export async function inspect(e: Evidence): Promise<Verdict> {
-  const [photo, device] = await Promise.all([shrink(e.photo), locateDevice()]);
-  const form = new FormData();
-  form.set("photo", photo, "photo.jpg");
-  for (const key of ["name", "street", "brief", "claim"] as const) form.set(key, e[key]);
-  form.set("lat", String(e.lat));
-  form.set("lng", String(e.lng));
-  if (device) {
-    form.set("deviceLat", String(device.latitude));
-    form.set("deviceLng", String(device.longitude));
-    form.set("accuracy", String(device.accuracy));
-  }
-  const res = await fetch("/api/inspect", { method: "POST", body: form });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error ?? "İnceleme tamamlanamadı, tekrar dene");
-  return data;
-}
-
 export type DemoCase = "real" | "unknown" | "elsewhere" | "screen";
 
 /** DEMO: sunucuda anahtar yokken puanları `demo` seçiminden üretir, fotoğrafa bakmaz. */
-export function inspectDemo(photo: File, webRefs: number, demo: DemoCase): Verdict {
-  const jitter = photo.size % 8;
+export function inspectDemo(size: number, webRefs: number, demo: DemoCase): Verdict {
+  const jitter = size % 8;
   const constraint = 89 + jitter;
-  const place = demo === "elsewhere" ? 11 + jitter : 90 + ((photo.size >> 2) % 8);
-  const truth = demo === "screen" ? 14 + jitter : 88 + ((photo.size >> 3) % 9);
+  const place = demo === "elsewhere" ? 11 + jitter : 90 + ((size >> 2) % 8);
+  const truth = demo === "screen" ? 14 + jitter : 88 + ((size >> 3) % 9);
   return { constraint, place, truth, webRefs: demo === "unknown" ? 0 : webRefs, score: scoreOf(constraint, place, truth) };
 }

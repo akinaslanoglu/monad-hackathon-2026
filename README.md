@@ -68,14 +68,22 @@ Kontratı değiştirirseniz: `cd contracts && npm run abi` (ABI'yi `app/lib/abi.
 
 ## Arayüz
 
-- `/` Yeni arayüz: mekanlar, mekan ekleme, görevler, iki aşamalı doğrulama, hakimiyet. Şimdilik örnek veriyle, tarayıcı belleğinde çalışır.
+- `/` Yeni arayüz: mekanlar, mekan ekleme, görevler, iki aşamalı doğrulama, hakimiyet. Gönderimler, oylar ve puanlar ortak veritabanındadır; başlangıç mekanları örnektir.
 - `/zincir` Kontrata bağlı ilk sürüm (pin, bahşiş, bounty). Aşağıdaki demo akışı bu sayfada.
 
 ### Yapay zeka doğrulaması
 
-Fotoğrafı `POST /api/inspect` inceler: model mekanı internette arar (`app/lib/vlm.ts`), puan verir; skoru ve ödül kararını kod hesaplar (`app/lib/verify.ts`).
+Fotoğrafı `POST /api/submissions` inceler: model mekanı internette arar (`app/lib/vlm.ts`), puan verir; skoru ve ödül kararını kod hesaplar (`app/lib/verify.ts`).
 
 Açmak için `app/.env.local` dosyasına `ANTHROPIC_API_KEY` ekleyip sunucuyu yeniden başlatın. Anahtar yalnızca sunucuda kalır; adının başına `NEXT_PUBLIC_` koymayın. Anahtar yoksa uygulama demo seçimiyle çalışır. Telefonda konum için HTTPS gerekir.
+
+### Ortak veritabanı
+
+Varsayılan olarak `app/data/geosnap.db` dosyası kullanılır, kurulum gerekmez. Uygulama tek bilgisayarda çalışıp telefonlar ona bağlanıyorsa bu yeterlidir. Vercel gibi dosyası kalıcı olmayan yerlerde [Turso](https://turso.tech) veritabanı açıp `DATABASE_URL` ve `DATABASE_AUTH_TOKEN` girin. Sıfırlamak için sunucuyu durdurup `app/data` klasörünü silin.
+
+Oy ve gönderim, imzayla doğrulanan cüzdana bağlıdır. Demo modunda misafirler de oynayabilir (`ALLOW_GUESTS`).
+
+Uçtan uca test: `npm run build && npm run test:api`.
 
 ## Demo akışı
 

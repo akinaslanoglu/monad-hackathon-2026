@@ -2,8 +2,11 @@
 
 import { ExternalLink, LogOut, Wallet } from "lucide-react";
 import { formatEther } from "viem";
-import { useBalance, useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain } from "wagmi";
+import { useMutation } from "@tanstack/react-query";
+import { useBalance, useConnect, useConnection, useConnectors, useDisconnect, useSignMessage, useSwitchChain } from "wagmi";
 import { activeChain, explorer } from "@/lib/config";
+import { loginMessage } from "@/lib/game";
+import { call, useGame, useRefreshGame } from "@/lib/store";
 import { short } from "@/lib/vibe";
 import { Button } from "./ui";
 
@@ -23,6 +26,22 @@ export function WalletButton() {
     chainId: activeChain.id,
     query: { enabled: !!address && chainId === activeChain.id, refetchInterval: 2000 },
   });
+
+  // Bağlanmak adresi gösterir, imza ise cüzdanın gerçekten bu kişide olduğunu kanıtlar.
+  const game = useGame().data;
+  const refresh = useRefreshGame();
+  const { mutateAsync: sign } = useSignMessage();
+  const login = useMutation({
+    mutationFn: async () => {
+      const signature = await sign({ message: loginMessage(window.location.host, address!, game!.nonce) });
+      await call("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address, signature }) });
+    },
+    onSettled: refresh,
+  });
+  const logout = async () => {
+    disconnect.mutate();
+    await call("/api/session", { method: "DELETE" }).finally(refresh);
+  };
 
   const metaMask = connectors.find((c) => c.type === "metaMask") ?? connectors[0];
 
@@ -66,6 +85,22 @@ export function WalletButton() {
     );
   }
 
+  if (game && game.wallet !== address) {
+    return (
+      <div>
+        <Button className="w-full" disabled={login.isPending} onClick={() => login.mutate()}>
+          <Wallet size={16} strokeWidth={1.75} aria-hidden />
+          <span className="max-lg:sr-only">{login.isPending ? "MetaMask'ta imzala" : "Cüzdanı doğrula"}</span>
+        </Button>
+        {login.error && (
+          <p role="alert" className="mt-2 text-xs leading-4 text-bad">
+            {/rejected|denied/i.test(login.error.message) ? "İmza MetaMask'ta reddedildi" : "Cüzdan doğrulanamadı, tekrar dene"}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   const addressUrl = explorer("address", address!);
   return (
     <div className="flex items-center gap-2">
@@ -82,7 +117,7 @@ export function WalletButton() {
         </span>
         {addressUrl && <ExternalLink size={14} strokeWidth={1.75} className="shrink-0 text-faint max-lg:hidden" aria-hidden />}
       </a>
-      <Button kind="quiet" className="px-3" title="Bağlantıyı kes" aria-label="Bağlantıyı kes" onClick={() => disconnect.mutate()}>
+      <Button kind="quiet" className="px-3" title="Bağlantıyı kes" aria-label="Bağlantıyı kes" onClick={logout}>
         <LogOut size={16} strokeWidth={1.75} aria-hidden />
       </Button>
     </div>
