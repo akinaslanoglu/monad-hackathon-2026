@@ -1,16 +1,17 @@
 import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { judgeWithGemini } from "./gemini";
 import type { VlmResult } from "./verify";
 
-// Başka bir yapay zeka sağlayıcısına geçilirse yalnızca bu dosya değişir.
+// GEMINI_API_KEY varsa fotoğrafı Gemini inceler (lib/gemini.ts), yoksa bu dosyadaki Claude incelemesi çalışır.
 const MODEL = process.env.VLM_MODEL || "claude-opus-5-5";
 
 /** Anahtar yoksa uygulama demo seçimiyle çalışır. */
-export const vlmEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY) || process.env.VLM_MODE === "live";
+export const vlmEnabled = () => Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY) || process.env.VLM_MODE === "live";
 
 export type Photo = { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" };
-export type Subject = { name: string; street: string; lat: number; lng: number; brief: string; claim: string };
+export type Subject = { name: string; street: string; lat: number; lng: number; brief: string; claim: string; /** Karşılaştırılacak fotoğrafların türü */ view: "inside" | "outside" | "menu" };
 
 const SCHEMA = {
   type: "object",
@@ -95,7 +96,10 @@ Bir fotoğrafın orada çekilip çekilmediğini anlamaya yarayan somut görsel a
   return report;
 }
 
-export async function judgePhoto(photo: Photo, s: Subject): Promise<VlmResult> {
+export const judgePhoto = (photo: Photo, s: Subject): Promise<VlmResult> =>
+  process.env.GEMINI_API_KEY ? judgeWithGemini(photo, s) : judgeWithClaude(photo, s);
+
+async function judgeWithClaude(photo: Photo, s: Subject): Promise<VlmResult> {
   // Arama çalışmazsa kanıt yok sayılır, karar iki kişiye kalır.
   const report = await searchVenue(s).catch((e: unknown) => {
     console.error("Web araması başarısız:", e);

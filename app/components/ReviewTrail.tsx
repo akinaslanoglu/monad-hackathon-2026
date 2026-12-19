@@ -52,7 +52,7 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
           <Line mark={at(2, pass(verdict.truth))} label="Orada çekilmiş, ekrandan değil" value={revealed > 2 ? `%${verdict.truth}` : undefined} />
           <Line
             mark={at(3, verdict.webRefs ? "ok" : "note")}
-            label="İnternette örtüşen kaynak"
+            label="İnternetteki fotoğraflarla eşleşme"
             value={revealed > 3 ? (verdict.webRefs ? `${verdict.webRefs}` : "yok") : undefined}
           />
         </ul>
@@ -81,7 +81,7 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
           <>
             <p className="text-sm leading-5 text-soft">
               {verdict.webRefs === 0
-                ? "İnternette fotoğrafla örtüşen bilgi yok, karar kullanıcılarda"
+                ? "İnternette eşleşen fotoğraf bulunamadı, karar kullanıcılarda"
                 : verdict.located === false
                   ? "Cihaz konumu alınamadı, karar kullanıcılarda"
                   : "Skor eşiğin altında, karar kullanıcılarda"}

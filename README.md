@@ -73,9 +73,12 @@ Kontratı değiştirirseniz: `cd contracts && npm run abi` (ABI'yi `app/lib/abi.
 
 ### Yapay zeka doğrulaması
 
-Fotoğrafı `POST /api/submissions` inceler: model mekanı internette arar (`app/lib/vlm.ts`), puan verir; skoru ve ödül kararını kod hesaplar (`app/lib/verify.ts`).
+Fotoğrafı `POST /api/submissions` inceler. Skoru ve ödül kararını kod hesaplar (`app/lib/verify.ts`).
 
-Açmak için `app/.env.local` dosyasına `ANTHROPIC_API_KEY` ekleyip sunucuyu yeniden başlatın. Anahtar yalnızca sunucuda kalır; adının başına `NEXT_PUBLIC_` koymayın. Anahtar yoksa uygulama demo seçimiyle çalışır. Telefonda konum için HTTPS gerekir.
+- **Gemini (önerilen):** Brave görsel araması mekanın internetteki fotoğraflarını bulur (`app/lib/references.ts`), Gemini oyuncunun fotoğrafıyla karşılaştırır (`app/lib/gemini.ts`). En az iki sabit ayrıntı tutarsa eşleşme sayılır. İnternetteki fotoğrafın kopyası reddedilir. Eşleşme yoksa iki kişi onaylar.
+- **Claude:** Gemini anahtarı yoksa çalışır; mekan hakkında web'de yazılanlara bakar (`app/lib/vlm.ts`).
+
+Açmak için `app/.env.local` dosyasına `GEMINI_API_KEY` ve `BRAVE_SEARCH_API_KEY` (ya da `ANTHROPIC_API_KEY`) ekleyip sunucuyu yeniden başlatın. Anahtarlar yalnızca sunucuda kalır; adlarının başına `NEXT_PUBLIC_` koymayın. Anahtar yoksa uygulama demo seçimiyle çalışır. Telefonda konum için HTTPS gerekir.
 
 ### Ortak veritabanı
 

@@ -14,7 +14,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 async function start(env) {
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-    env: { ...process.env, ANTHROPIC_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", ...env },
+    env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", BRAVE_SEARCH_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((ok, no) => {

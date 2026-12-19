@@ -3,9 +3,9 @@ import { CATEGORIES, type Category } from "@/lib/categories";
 import { busyKeys, finish, getSubmission, listSubmissions, release, reserve } from "@/lib/db";
 import { type Claim, replay, tasksOf, toView } from "@/lib/game";
 import { canPlay, fail, random, readSession } from "@/lib/session";
-import { type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
+import { type Target, type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
 import { type DemoCase, type DeviceLocation, type Verdict, decide, inspectDemo, toVerdict } from "@/lib/verify";
-import { type Photo, judgePhoto, vlmEnabled } from "@/lib/vlm";
+import { type Photo, type Subject, judgePhoto, vlmEnabled } from "@/lib/vlm";
 
 export const maxDuration = 180;
 
@@ -36,6 +36,12 @@ function reader(form: FormData) {
     return v !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
   };
   return { text, num };
+}
+
+/** Fotoğraf mekanın hangi görüntüleriyle karşılaştırılmalı? */
+function viewOf(t: Target): Subject["view"] {
+  if (t.type === "venue" || (t.type === "shot" && t.key === "entrance")) return "outside";
+  return t.type === "shot" && t.key === "menu" ? "menu" : "inside";
 }
 
 type Found = { venue: Venue; task: Task; isNew: boolean };
@@ -105,6 +111,7 @@ export async function POST(request: Request) {
         {
           name: venue.name, street: venue.street, lat: venue.lat, lng: venue.lng, brief: task.brief,
           claim: Object.entries(claim).map(([k, v]) => `${k}: ${v}`).join(", "),
+          view: viewOf(target),
         },
       );
       verdict = toVerdict(raw, venue, device);
