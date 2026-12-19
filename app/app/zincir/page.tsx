@@ -58,7 +58,7 @@ export default function Home() {
       <aside className="w-full space-y-3 overflow-y-auto p-4 md:w-[400px]">
         <header className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold">Proof-of-Vibe</h1>
+            <h1 className="text-xl font-bold">GeoSnap</h1>
             <p className="text-xs text-zinc-400">Şehrin canlı katmanı · {activeChain.name}</p>
           </div>
           <ConnectButton />

@@ -3,22 +3,24 @@
 import L from "leaflet";
 import { useEffect, useMemo } from "react";
 import { MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { CATEGORIES } from "@/lib/categories";
 import { type Scores, leaderOf } from "@/lib/store";
 import type { Venue } from "@/lib/venues";
 
 export type LatLng = { lat: number; lng: number };
 
-const PLUG =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>';
-
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const isProven = (v: Venue) => !!v.wifi?.proof || v.outlets.some((o) => o.proof) || Object.values(v.shots).some((s) => s?.proof);
+
+/** Türünün simgesini taşıyan iğne; ucu binanın üzerinde durur. */
 const venueIcon = (v: Venue, on: boolean, mine: boolean) => {
-  const proven = v.outlets.filter((o) => o.proof).length;
+  const paths = CATEGORIES[v.category].paths.map((d) => `<path d="${d}"/>`).join("");
   return L.divIcon({
-    className: `venue-marker${on ? " on" : ""}${mine ? " mine" : ""}`,
-    html: `<span class="in"><span class="plate${proven ? "" : " unproven"}">${PLUG}${proven}</span><span class="name">${escape(v.name)}</span></span>`,
-    iconSize: [0, 0],
+    className: `venue-marker${on ? " on" : ""}${mine ? " mine" : ""}${isProven(v) ? "" : " unproven"}`,
+    html: `<span class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg></span><span class="name">${escape(v.name)}</span>`,
+    iconSize: [44, 52],
+    iconAnchor: [22, 51],
   });
 };
 
@@ -36,6 +38,13 @@ function Follow({ focus }: { focus: LatLng | null }) {
     const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), 17), { animate, duration: 0.6 });
   }, [focus, map]);
+  useEffect(() => {
+    // Uzaktan bakınca adlar üst üste biner: yalnızca simgeler kalır, ad üzerine gelince çıkar.
+    const sync = () => map.getContainer().classList.toggle("far", map.getZoom() < 16);
+    sync();
+    map.on("zoomend", sync);
+    return () => void map.off("zoomend", sync);
+  }, [map]);
   useEffect(() => {
     const ro = new ResizeObserver(() => map.invalidateSize());
     ro.observe(map.getContainer());
@@ -87,8 +96,8 @@ export default function CityMap({
             key={v.id}
             position={[v.lat, v.lng]}
             icon={icon}
-            title={v.name}
-            alt={v.name}
+            title={`${v.name}, ${CATEGORIES[v.category].label}`}
+            alt={`${v.name} panelini aç`}
             zIndexOffset={v.id === selectedId ? 1000 : 0}
             eventHandlers={{ click: () => onSelect(v.id) }}
           />

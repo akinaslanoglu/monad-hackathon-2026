@@ -1,4 +1,4 @@
-# Proof-of-Vibe 📍💰
+# GeoSnap 📍💰
 
 **Şehrin canlı, zincir üstü katmanı. Monad üzerinde.**
 

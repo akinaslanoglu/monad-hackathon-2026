@@ -2,6 +2,7 @@
 
 import { BadgeCheck, CircleDashed, Users } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Proof } from "@/lib/venues";
 
 export function Button({ kind = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "quiet" }) {
@@ -34,6 +35,14 @@ export function ProofNote({ proof }: { proof: Proof }) {
       <Icon size={14} strokeWidth={1.75} aria-hidden />
       {text}
     </span>
+  );
+}
+
+export function CategoryIcon({ category, size = 18 }: { category: Category; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {CATEGORIES[category].paths.map((d) => <path key={d} d={d} />)}
+    </svg>
   );
 }
 

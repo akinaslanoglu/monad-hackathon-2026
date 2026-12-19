@@ -29,7 +29,7 @@ const MENU = [
   { id: "territory", label: "Hakimiyet", Icon: Flag },
 ] as const;
 
-const EMPTY_FORM: VenueForm = { name: "", kind: "Kafe", street: "" };
+const EMPTY_FORM: VenueForm = { name: "", category: "cafe", street: "" };
 
 type Tab = (typeof MENU)[number]["id"];
 
@@ -98,13 +98,14 @@ export default function Home() {
   return (
     <div className="flex h-dvh flex-col-reverse md:flex-row">
       <nav aria-label="Ana menü" className="flex shrink-0 border-line bg-surface max-md:border-t md:w-[76px] md:flex-col md:border-r md:p-3 lg:w-[208px]">
-        <p className="mb-5 flex h-10 items-center gap-2 px-1 text-[17px] font-semibold text-tq-deep max-md:hidden">
+        <p className="mb-5 flex h-10 items-center gap-2 px-1 text-xl font-semibold text-tq-deep max-md:hidden">
           <svg viewBox="0 0 32 32" className="size-8 shrink-0 max-lg:mx-auto" aria-hidden>
-            <rect x="2" y="2" width="28" height="28" rx="8" fill="#087a80" />
-            <circle cx="11.5" cy="16" r="2.4" fill="#fff" />
-            <circle cx="20.5" cy="16" r="2.4" fill="#fff" />
+            <rect width="32" height="32" rx="9" className="fill-tq" />
+            <path d="M16 27S25 19.4 25 13.2a9 9 0 0 0-18 0C7 19.4 16 27 16 27Z" fill="#fff" />
+            <circle cx="16" cy="13.2" r="4.6" fill="none" className="stroke-tq" strokeWidth="2.4" />
+            <circle cx="16" cy="13.2" r="1.5" className="fill-tq" />
           </svg>
-          <span className="max-lg:sr-only">Proof-of-Vibe</span>
+          <span className="max-lg:sr-only">GeoSnap</span>
         </p>
         <ul className="flex flex-1 md:flex-col md:gap-1">
           {MENU.map(({ id, label, Icon }) => {
@@ -133,7 +134,7 @@ export default function Home() {
       </nav>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
-        <main className="min-h-0 overflow-y-auto border-line bg-page max-md:flex-1 md:w-[372px] md:shrink-0 md:border-r">
+        <main className={`min-h-0 overflow-y-auto border-line bg-page max-md:flex-1 md:w-[372px] md:shrink-0 md:border-r ${venue ? "xl:w-[440px]" : ""}`}>
           <div key={panel} className="rise">
             {task && venue ? (
               <ProofFlow

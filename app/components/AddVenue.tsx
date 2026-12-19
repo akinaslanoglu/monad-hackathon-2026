@@ -1,12 +1,11 @@
 "use client";
 
 import { LocateFixed, MapPin } from "lucide-react";
+import { CATEGORIES, type Category } from "@/lib/categories";
 import type { LatLng } from "./CityMap";
-import { Button, Field, PanelHeader, inputClass } from "./ui";
+import { Button, CategoryIcon, Field, PanelHeader, inputClass } from "./ui";
 
-export type VenueForm = { name: string; kind: string; street: string };
-
-const KINDS = ["Kafe", "Kahveci", "Fırın kafe", "Kütüphane", "Ortak çalışma alanı", "Restoran"];
+export type VenueForm = { name: string; category: Category; street: string };
 
 export function AddVenue({
   form,
@@ -48,11 +47,20 @@ export function AddVenue({
         <Field label="Mekanın adı">
           <input required maxLength={40} className={inputClass} value={form.name} onChange={(e) => onForm({ ...form, name: e.target.value })} autoComplete="off" />
         </Field>
-        <Field label="Türü">
-          <select className={inputClass} value={form.kind} onChange={(e) => onForm({ ...form, kind: e.target.value })}>
-            {KINDS.map((k) => <option key={k}>{k}</option>)}
-          </select>
-        </Field>
+        <fieldset>
+          <legend className="mb-1 text-[13px] text-soft">Türü, haritadaki simgesi olur</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {(Object.keys(CATEGORIES) as Category[]).map((c) => (
+              <label key={c} className="cursor-pointer">
+                <input type="radio" name="category" className="peer sr-only" checked={form.category === c} onChange={() => onForm({ ...form, category: c })} />
+                <span className="grid h-20 place-content-center justify-items-center gap-1 rounded-xl border border-line bg-surface text-xs text-soft transition-colors duration-150 hover:bg-raised peer-checked:border-tq peer-checked:bg-tq peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-tq">
+                  <CategoryIcon category={c} size={24} />
+                  {CATEGORIES[c].label}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <Field label="Sokak (isteğe bağlı)">
           <input maxLength={60} className={inputClass} value={form.street} onChange={(e) => onForm({ ...form, street: e.target.value })} autoComplete="off" />
         </Field>

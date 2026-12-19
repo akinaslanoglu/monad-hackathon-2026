@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { type Scores, type Submission, leaderOf } from "@/lib/store";
-import type { Task, Venue } from "@/lib/venues";
+import { type Task, type Venue, targetKey } from "@/lib/venues";
 import { PEERS_NEEDED } from "@/lib/verify";
-import { OutletPhoto } from "./OutletScene";
+import { VenuePhoto } from "./PhotoScene";
 import { ReviewTrail } from "./ReviewTrail";
+import { TaskCard } from "./TaskCard";
 import { Button, Empty, PanelHeader } from "./ui";
 
 const nameOf = (venues: Venue[], id: string) => venues.find((v) => v.id === id)?.name ?? "";
@@ -17,19 +18,10 @@ export function TaskBoard({ tasks, venues, onProve }: { tasks: Task[]; venues: V
   return (
     <>
       <PanelHeader title="Görevler">Mekanların eksik bilgisini fotoğrafla tamamla</PanelHeader>
-      <ul className="border-t border-line">
+      <ul className="space-y-3 px-5 pb-6">
         {sorted.map((t) => (
-          <li key={`${t.venueId}${t.title}`} className="border-b border-line">
-            <button type="button" onClick={() => onProve(t)} className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-raised">
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium leading-5">{t.title}</span>
-                <span className="block text-[13px] leading-5 text-soft">{nameOf(venues, t.venueId)}</span>
-              </span>
-              <span className="shrink-0 text-right text-xs leading-4 tabular-nums text-soft">
-                <span className="block text-sm font-medium leading-5 text-tq-deep">{t.reward} MON</span>
-                {t.points} puan
-              </span>
-            </button>
+          <li key={targetKey(t.venueId, t.target)}>
+            <TaskCard task={t} venueName={nameOf(venues, t.venueId)} onProve={onProve} />
           </li>
         ))}
       </ul>
@@ -60,7 +52,7 @@ export function VerifyBoard({
       <div className="space-y-4 px-5">
         {waiting.map((s) => (
           <article key={s.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <OutletPhoto photo={s.photo} scene={s.scene} alt={`${s.by} kullanıcısının kanıtı`} className="block h-44 w-full" />
+            <VenuePhoto photo={s.photo} scene={s.scene} alt={`${s.by} kullanıcısının kanıtı`} className="block h-44 w-full" />
             <div className="p-4">
               <h2 className="text-[15px] font-medium leading-6">{question(s, s.venueName)}</h2>
               <p className="text-[13px] leading-5 text-soft">
@@ -119,7 +111,7 @@ function MineCard({ s, venue, onDemoVote }: { s: Submission; venue: string; onDe
   return (
     <div className="rounded-2xl border border-line bg-surface">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 p-3 text-left">
-        <OutletPhoto photo={s.photo} scene={s.scene} alt="" className="size-12 shrink-0 rounded-lg" />
+        <VenuePhoto photo={s.photo} scene={s.scene} alt="" className="size-12 shrink-0 rounded-lg" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium leading-5">{s.title}</span>
           <span className="block truncate text-[13px] leading-5 text-soft">{venue} · {stageText(s)}</span>

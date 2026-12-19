@@ -2,8 +2,9 @@
 
 import { Laptop, Plug, Search, Wifi } from "lucide-react";
 import { useState } from "react";
+import { CATEGORIES } from "@/lib/categories";
 import type { Task, Venue } from "@/lib/venues";
-import { Empty, PanelHeader, inputClass } from "./ui";
+import { CategoryIcon, Empty, PanelHeader, inputClass } from "./ui";
 
 const FILTERS = [
   { id: "wifi", label: "Wi-Fi", Icon: Wifi, test: (v: Venue) => !!v.wifi?.proof },
@@ -17,17 +18,17 @@ export function VenueList({ venues, tasks, onOpen }: { venues: Venue[]; tasks: T
   const q = query.trim().toLocaleLowerCase("tr");
   const shown = venues.filter(
     (v) =>
-      `${v.name} ${v.street} ${v.kind}`.toLocaleLowerCase("tr").includes(q) &&
+      `${v.name} ${v.street} ${CATEGORIES[v.category].label}`.toLocaleLowerCase("tr").includes(q) &&
       FILTERS.every((f) => !active.includes(f.id) || f.test(v)),
   );
 
   return (
     <>
-      <PanelHeader title="Mekanlar">Wi-Fi şifresi ve priz yerleri, fotoğrafla kanıtlanmış</PanelHeader>
+      <PanelHeader title="Mekanlar">Wi-Fi, priz, menü ve masalar, fotoğrafla kanıtlanmış</PanelHeader>
       <div className="space-y-3 px-5">
         <div className="relative">
           <Search size={16} strokeWidth={1.75} className="absolute left-3 top-3 text-faint" aria-hidden />
-          <input aria-label="Mekan ara" className={`${inputClass} pl-9`} placeholder="Mekan veya sokak" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input aria-label="Mekan ara" className={`${inputClass} pl-9`} placeholder="Mekan, tür veya sokak" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="flex flex-wrap gap-2">
           {FILTERS.map(({ id, label, Icon }) => {
@@ -58,15 +59,13 @@ export function VenueList({ venues, tasks, onOpen }: { venues: Venue[]; tasks: T
           return (
             <li key={v.id} className="border-b border-line">
               <button type="button" onClick={() => onOpen(v.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-raised">
-                <span className={`plate shrink-0 ${proven ? "" : "unproven"}`} title="Kanıtlanmış priz sayısı">
-                  <Plug strokeWidth={2.5} aria-hidden />
-                  {proven}
-                  <span className="sr-only"> kanıtlı priz</span>
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-tq text-white">
+                  <CategoryIcon category={v.category} size={22} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium leading-5">{v.name}</span>
                   <span className="block truncate text-[13px] leading-5 text-soft">
-                    {v.wifi?.proof ? `Wi-Fi ${v.wifi.mbps ? `${v.wifi.mbps} Mb/sn` : "var"}` : "Wi-Fi kanıtsız"} · {v.street || v.kind}
+                    {CATEGORIES[v.category].label} · {proven ? `${proven} priz` : "Priz bilinmiyor"} · {v.wifi?.proof ? "Wi-Fi var" : "Wi-Fi bilinmiyor"}
                   </span>
                 </span>
                 {open.length > 0 && (

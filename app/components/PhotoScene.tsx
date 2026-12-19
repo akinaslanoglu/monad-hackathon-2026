@@ -25,7 +25,73 @@ const Floor = ({ fill = "#b98d62" }: { fill?: string }) => (
   </>
 );
 
-const SCENES: Record<SceneKind, ReactNode> = {
+const AWNINGS = ["#0b7c80", "#b4532f", "#39603d", "#8a3b4a"];
+
+/** Dış cephe: tabelada mekanın kendi adı yazar. */
+function Facade({ name }: { name: string }) {
+  const awning = AWNINGS[name.length % AWNINGS.length];
+  return (
+    <>
+      <rect width="320" height="200" fill="#d9cfbd" />
+      <path d="M0 28H320M0 12H320M40 0V12M120 0V12M200 0V12M280 0V12M80 12V28M160 12V28M240 12V28" stroke="#000" strokeOpacity="0.08" />
+      <rect y="176" width="320" height="24" fill="#a9a69d" />
+      <path d="M0 176H320M64 176L52 200M150 176L146 200M236 176L244 200" stroke="#000" strokeOpacity="0.15" />
+      <rect x="28" y="38" width="264" height="138" fill="#2b3f41" />
+      <rect x="38" y="90" width="112" height="72" fill="#f3d9a4" />
+      <rect x="216" y="90" width="66" height="72" fill="#f3d9a4" />
+      <path d="M94 90V162M249 90V162" stroke="#2b3f41" strokeWidth="4" />
+      <path d="M52 162V136H80V162M108 162V136H136V162M226 162V138H242V162" fill="none" stroke="#8a5f3c" strokeWidth="4" />
+      <circle cx="66" cy="104" r="6" fill="#fff8e2" /><circle cx="122" cy="104" r="6" fill="#fff8e2" /><circle cx="266" cy="104" r="6" fill="#fff8e2" />
+      <rect x="160" y="88" width="46" height="88" fill="#5f432c" />
+      <rect x="166" y="94" width="34" height="52" fill="#f3d9a4" />
+      <circle cx="199" cy="152" r="2.5" fill="#e8c67a" />
+      <rect x="28" y="38" width="264" height="28" fill="#1b2b2c" />
+      <text x="160" y="58" textAnchor="middle" fontSize="18" fontWeight="600" fill="#fbfaf6" style={{ fontFamily: "var(--font-barlow)" }}>{name}</text>
+      <path d="M22 66H298L308 88H12Z" fill={awning} />
+      <path d="M61 66L55 88H98L101 66ZM140 66L139 88H181L180 66ZM219 66L222 88H265L259 66Z" fill="#fbfaf6" opacity="0.9" />
+      <path d="M8 178L12 150H34L38 178Z" fill="#b4714a" />
+      <path d="M23 152C12 140 10 126 14 116C20 124 22 130 23 138C25 126 30 118 36 114C38 128 34 142 23 152Z" fill="#2f7d5b" />
+    </>
+  );
+}
+
+const MENU_ROWS = [0, 1, 2, 3, 4, 5];
+
+const SCENES: Record<Exclude<SceneKind, "facade">, ReactNode> = {
+  menu: (
+    <>
+      <rect width="320" height="200" fill="#9a6d46" />
+      <path d="M0 50H320M0 100H320M0 150H320" stroke="#000" strokeOpacity="0.14" />
+      <rect x="66" y="22" width="196" height="160" rx="4" fill="#000" opacity="0.2" />
+      <rect x="62" y="16" width="196" height="160" rx="4" fill="#fbfaf6" />
+      <path d="M160 16V176" stroke="#d8d2c4" strokeWidth="1.5" />
+      <rect x="80" y="28" width="48" height="7" rx="1" fill="#0b7c80" /><rect x="178" y="28" width="40" height="7" rx="1" fill="#0b7c80" />
+      {MENU_ROWS.map((i) => (
+        <g key={i} fill="#4a5556">
+          <rect x="80" y={48 + i * 20} width={38 + ((i * 13) % 14)} height="4" rx="1" /><rect x="138" y={48 + i * 20} width="12" height="4" rx="1" />
+          <rect x="178" y={48 + i * 20} width={34 + ((i * 9) % 16)} height="4" rx="1" /><rect x="234" y={48 + i * 20} width="12" height="4" rx="1" />
+        </g>
+      ))}
+      <circle cx="292" cy="64" r="27" fill="#fdfdfb" /><circle cx="292" cy="64" r="19" fill="#5b3a24" /><circle cx="292" cy="64" r="19" fill="none" stroke="#d9b98c" strokeWidth="3" />
+    </>
+  ),
+  tables: (
+    <>
+      <rect width="320" height="200" fill="#dbe6e4" />
+      <rect x="20" y="16" width="120" height="66" fill="#a9d7de" stroke="#faf8f2" strokeWidth="6" />
+      <path d="M80 16V82" stroke="#faf8f2" strokeWidth="5" />
+      <rect x="176" y="30" width="124" height="6" fill="#8a5f3c" />
+      <path d="M184 30V14H192V30M194 30V10H204V30M207 30V16H213V30M262 30V12H272V30M274 30V18H282V30" fill="#b4532f" stroke="#dbe6e4" />
+      <Floor fill="#b98d62" />
+      <path d="M232 0V50" stroke="#24393b" strokeWidth="2" /><path d="M214 64C214 54 222 48 232 48S250 54 250 64Z" fill="#0b7c80" />
+      <rect x="34" y="112" width="252" height="9" rx="2" fill="#8a5f3c" />
+      <path d="M52 121V186M268 121V186" stroke="#5f432c" strokeWidth="7" />
+      <path d="M78 112L72 84H112L118 112Z" fill="#24393b" /><rect x="78" y="109" width="54" height="3" fill="#53686a" />
+      <path d="M190 112L184 84H224L230 112Z" fill="#24393b" /><rect x="190" y="109" width="54" height="3" fill="#53686a" />
+      <path d="M146 112V100H160V112Z" fill="#fdfdfb" />
+      <path d="M84 142H120M90 142V186M114 142V186M196 142H232M202 142V186M226 142V186" stroke="#24393b" strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
   window: (
     <>
       <rect width="320" height="200" fill="#e6dfd0" />
@@ -108,6 +174,9 @@ const SCENES: Record<SceneKind, ReactNode> = {
 };
 
 const SCENE_ALT: Record<SceneKind, string> = {
+  facade: "mekanın girişi ve tabelası",
+  menu: "masada açık menü",
+  tables: "çalışma masaları ve oturma düzeni",
   window: "pencere altında, duvarda priz",
   bench: "sedirin üstünde, duvarda priz",
   counter: "bar tezgahının altında ikili priz",
@@ -115,19 +184,19 @@ const SCENE_ALT: Record<SceneKind, string> = {
   floor: "yerdeki kutuda ikili priz",
 };
 
-export function OutletScene({ kind, className }: { kind: SceneKind; className?: string }) {
+export function PhotoScene({ kind, name = "", className }: { kind: SceneKind; name?: string; className?: string }) {
   return (
     <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" className={className} role="img" aria-label={`Temsili çizim: ${SCENE_ALT[kind]}`}>
-      {SCENES[kind]}
+      {kind === "facade" ? <Facade name={name} /> : SCENES[kind]}
     </svg>
   );
 }
 
 /** Gerçek fotoğraf varsa onu, yoksa temsili çizimi gösterir. */
-export function OutletPhoto({ photo, scene, alt, className }: { photo?: string; scene?: SceneKind; alt: string; className?: string }) {
+export function VenuePhoto({ photo, scene, name, alt, className }: { photo?: string; scene?: SceneKind; name?: string; alt: string; className?: string }) {
   if (photo) {
     // eslint-disable-next-line @next/next/no-img-element -- yerel blob: adresi, next/image işleyemez
     return <img src={photo} alt={alt} className={`object-cover ${className ?? ""}`} />;
   }
-  return <OutletScene kind={scene ?? "window"} className={className} />;
+  return <PhotoScene kind={scene ?? "window"} name={name} className={className} />;
 }

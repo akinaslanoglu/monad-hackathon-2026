@@ -8,8 +8,8 @@ const plex = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], weight: ["400", "5
 const barlow = Barlow_Semi_Condensed({ subsets: ["latin", "latin-ext"], weight: ["600"], variable: "--font-barlow" });
 
 export const metadata: Metadata = {
-  title: "Proof-of-Vibe",
-  description: "Kafelerin Wi-Fi şifresi ve priz yerleri, fotoğrafla kanıtlanmış. Kanıt getiren MON kazanır.",
+  title: "GeoSnap",
+  description: "Kafe ve restoranların Wi-Fi şifresi ve priz yerleri, fotoğrafla kanıtlanmış. Kanıt getiren MON kazanır.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

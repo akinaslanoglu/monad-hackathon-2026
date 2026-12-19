@@ -66,11 +66,15 @@ const initial: State = {
 
 /** Onaylanan kanıtı mekana işler. */
 function applyToVenue(v: Venue, s: Submission): Venue {
-  if (s.target.type === "venue") return v;
   const proof = s.verdict.webRefs > 0 && s.yes < PEERS_NEEDED ? "ai" : "peers";
+  // Mekanı ekleyen fotoğraf zaten tabelayı ve girişi gösterir.
+  if (s.target.type === "venue") {
+    return { ...v, webRefs: s.verdict.webRefs, shots: { ...v.shots, entrance: { proof, photo: s.photo } } };
+  }
   const t = s.target;
   if (t.type === "wifi") return { ...v, wifi: { ssid: s.claim.ssid ?? "", pass: s.claim.pass ?? "", proof } };
   if (t.type === "trait") return { ...v, traits: { ...v.traits, [t.key]: { value: s.claim.text ?? "", proof } } };
+  if (t.type === "shot") return { ...v, shots: { ...v.shots, [t.key]: { proof, photo: s.photo } } };
   if (!v.outlets.some((o) => o.n === t.n)) {
     return { ...v, outlets: [...v.outlets, { n: t.n, spot: s.claim.text ?? "", proof, photo: s.photo }] };
   }
@@ -87,7 +91,7 @@ function settle(state: State, s: Submission): State {
   return {
     submissions,
     venues: s.newVenue
-      ? [{ ...s.newVenue, webRefs: s.verdict.webRefs }, ...state.venues]
+      ? [applyToVenue(s.newVenue, s), ...state.venues]
       : state.venues.map((v) => (v.id === s.venueId ? applyToVenue(v, s) : v)),
     scores: { ...state.scores, [s.venueId]: { ...venueScores, [who]: (venueScores?.[who] ?? 0) + s.points } },
   };

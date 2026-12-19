@@ -112,7 +112,7 @@ export function ProofFlow({
                 <span className="grid h-52 place-content-center justify-items-center gap-2 px-6 text-center">
                   <Camera size={24} strokeWidth={1.5} className="text-tq-deep" aria-hidden />
                   <span className="text-[15px] font-medium text-tq-deep">Fotoğrafı mekanda çek</span>
-                  <span className="text-[13px] leading-5 text-soft">{hint(task)}</span>
+                  <span className="text-[13px] leading-5 text-soft">{task.brief}</span>
                 </span>
               )}
             </label>
@@ -182,11 +182,4 @@ export function ProofFlow({
       )}
     </div>
   );
-}
-
-function hint(task: Task) {
-  if (task.target.type === "venue") return "Tabela ve giriş kapısı aynı karede olsun";
-  if (task.target.type === "wifi") return "Menüdeki, fişteki ya da duvardaki şifre okunsun";
-  if (task.target.type === "outlet") return "Priz ve çevresindeki masa aynı karede olsun";
-  return "Salonun genelini göster";
 }
