@@ -1,0 +1,60 @@
+"use client";
+
+import { BadgeCheck, CircleDashed, Users } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { Proof } from "@/lib/venues";
+
+export function Button({ kind = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "quiet" }) {
+  const look =
+    kind === "primary"
+      ? "bg-tq text-white hover:bg-tq-deep disabled:bg-raised disabled:text-faint"
+      : "border border-line bg-surface text-ink hover:bg-raised disabled:text-faint";
+  return (
+    <button
+      type="button"
+      className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:active:scale-100 ${look} ${className}`}
+      {...props}
+    />
+  );
+}
+
+export const inputClass =
+  "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none placeholder:text-faint focus:border-tq";
+
+/** Bilginin neye dayandığını söyler: uygulamanın asıl sözü bu. */
+export function ProofNote({ proof }: { proof: Proof }) {
+  const [Icon, text, tone] =
+    proof === "ai"
+      ? ([BadgeCheck, "Yapay zeka doğruladı", "text-tq"] as const)
+      : proof === "peers"
+        ? ([Users, "2 kişi doğruladı", "text-tq"] as const)
+        : ([CircleDashed, "Kanıt bekliyor", "text-faint"] as const);
+  return (
+    <span className={`inline-flex items-center gap-1 text-xs ${tone}`}>
+      <Icon size={14} strokeWidth={1.75} aria-hidden />
+      {text}
+    </span>
+  );
+}
+
+export function PanelHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="px-5 pb-4 pt-5">
+      <h1 className="text-2xl font-medium leading-8">{title}</h1>
+      {children && <p className="mt-1 text-sm leading-5 text-soft">{children}</p>}
+    </header>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-xl bg-raised px-4 py-6 text-center text-sm text-soft">{children}</p>;
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-1">
+      <span className="block text-[13px] text-soft">{label}</span>
+      {children}
+    </label>
+  );
+}

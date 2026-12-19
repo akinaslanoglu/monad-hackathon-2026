@@ -66,6 +66,13 @@ Ağ: Monad Testnet, chain ID `10143`, RPC `https://testnet-rpc.monad.xyz`.
 
 Kontratı değiştirirseniz: `cd contracts && npm run abi` (ABI'yi `app/lib/abi.ts`'e kopyalar).
 
+## Arayüz
+
+- `/` Yeni arayüz: mekanlar, mekan ekleme, görevler, iki aşamalı doğrulama, hakimiyet. Şimdilik örnek veriyle, tarayıcı belleğinde çalışır.
+- `/zincir` Kontrata bağlı ilk sürüm (pin, bahşiş, bounty). Aşağıdaki demo akışı bu sayfada.
+
+Yapay zeka ajanı `app/lib/verify.ts` içindeki `inspect` fonksiyonuna bağlanacak: fotoğraf ve konumu alır, puanları döner.
+
 ## Demo akışı
 
 1. Harita açık: salondaki pin'ler canlı.

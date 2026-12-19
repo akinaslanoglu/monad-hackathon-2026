@@ -1,88 +1,201 @@
 "use client";
 
+import { Camera, Flag, LocateFixed, MapPin, Plus, UserCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { ConnectButton } from "@/components/ConnectButton";
-import { BountyPanel, CreatePanel, Leaderboard, PinPanel } from "@/components/Panels";
-import type { LatLng, Selection } from "@/components/VibeMap";
-import { POV_ADDRESS, activeChain } from "@/lib/config";
-import { useVibeData } from "@/lib/hooks";
+import { AddVenue, type VenueForm } from "@/components/AddVenue";
+import { TaskBoard, TerritoryBoard, VerifyBoard } from "@/components/Boards";
+import { ProofFlow } from "@/components/ProofFlow";
+import { Button } from "@/components/ui";
+import { VenueDetail } from "@/components/VenueDetail";
+import { VenueList } from "@/components/VenueList";
+import { WalletButton } from "@/components/WalletButton";
+import type { LatLng } from "@/components/CityMap";
+import { useVibeStore } from "@/lib/store";
+import { type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
+import { decide } from "@/lib/verify";
 
 // Leaflet tarayıcıda `window` kullanır: sunucu render'ından çıkar.
-const VibeMap = dynamic(() => import("@/components/VibeMap"), {
+const CityMap = dynamic(() => import("@/components/CityMap"), {
   ssr: false,
-  loading: () => <div className="grid h-full place-items-center text-zinc-500">Harita yükleniyor…</div>,
+  loading: () => <div className="grid h-full place-items-center text-sm text-soft">Harita yükleniyor</div>,
 });
 
-export default function Home() {
-  const data = useVibeData();
-  const [selected, setSelected] = useState<Selection>(null);
-  const [draft, setDraft] = useState<LatLng | null>(null);
-  const [center, setCenter] = useState<LatLng | null>(null);
+const MENU = [
+  { id: "venues", label: "Mekanlar", Icon: MapPin },
+  { id: "add", label: "Mekan ekle", Icon: Plus },
+  { id: "tasks", label: "Görevler", Icon: Camera },
+  { id: "verify", label: "Doğrula", Icon: UserCheck },
+  { id: "territory", label: "Hakimiyet", Icon: Flag },
+] as const;
 
-  function useMyLocation() {
+const EMPTY_FORM: VenueForm = { name: "", kind: "Kafe", street: "" };
+
+type Tab = (typeof MENU)[number]["id"];
+
+export default function Home() {
+  const { venues, submissions, scores, tasks, dispatch } = useVibeStore();
+  const [tab, setTab] = useState<Tab>("venues");
+  const [venueId, setVenueId] = useState<string | null>(null);
+  const [task, setTask] = useState<Task | null>(null);
+
+  const [focus, setFocus] = useState<LatLng | null>(null);
+  const [draft, setDraft] = useState<LatLng | null>(null);
+  const [form, setForm] = useState<VenueForm>(EMPTY_FORM);
+  /** Eklenmek üzere kanıtı çekilen, henüz listede olmayan mekan */
+  const [adding, setAdding] = useState<Venue | null>(null);
+  const [locationError, setLocationError] = useState(false);
+
+  const venue = adding ?? venues.find((v) => v.id === venueId);
+  const counts: Partial<Record<Tab, number>> = {
+    tasks: tasks.length,
+    verify: submissions.filter((s) => s.stage === "peers" && !s.mine && !s.voted).length,
+  };
+
+  function go(next: Tab) {
+    setTab(next);
+    setDraft(null);
+    setForm(EMPTY_FORM);
+    setAdding(null);
+    setVenueId(null);
+    setTask(null);
+  }
+  function openVenue(id: string) {
+    flyToVenue(id);
+    go("venues");
+    setVenueId(id);
+  }
+  function flyToVenue(id: string) {
+    const v = venues.find((x) => x.id === id);
+    if (v) setFocus({ lat: v.lat, lng: v.lng });
+  }
+  function locate(then?: (p: LatLng) => void) {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         const here = { lat: p.coords.latitude, lng: p.coords.longitude };
-        setDraft(here);
-        setCenter(here);
-        setSelected(null);
+        setLocationError(false);
+        setFocus(here);
+        then?.(here);
       },
-      () => alert("Konum alınamadı. Haritaya tıklayarak da nokta seçebilirsin."),
+      () => setLocationError(true),
     );
   }
+  function prove(t: Task) {
+    if (t.venueId !== venueId) flyToVenue(t.venueId);
+    setTab("venues");
+    setVenueId(t.venueId);
+    setTask(t);
+  }
+  function startAdding() {
+    const v = newVenue({ ...form, name: form.name.trim(), street: form.street.trim(), ...draft! });
+    setAdding(v);
+    setTask(venueTask(v));
+  }
+  const demoVote = (id: number) => dispatch({ type: "vote", id, yes: true, demo: true });
 
-  const pin = selected?.kind === "pin" ? data.pins[selected.id] : undefined;
-  const bounty = selected?.kind === "bounty" ? data.bounties[selected.id] : undefined;
+  const panel = task ? `t:${targetKey(task.venueId, task.target)}` : venue ? `v:${venue.id}` : tab;
 
   return (
-    <main className="flex h-full flex-col md:flex-row">
-      <section className="relative h-[55vh] flex-1 md:h-full">
-        <VibeMap
-          pins={data.pins}
-          bounties={data.bounties}
-          venues={data.venues}
-          draft={draft}
-          center={center}
-          onPick={(p) => {
-            setDraft(p);
-            setSelected(null);
-          }}
-          onSelect={setSelected}
-        />
-        <button className="btn-primary absolute bottom-4 left-4 z-[1000]" onClick={useMyLocation}>
-          📍 Konumum
-        </button>
-      </section>
-
-      <aside className="w-full space-y-3 overflow-y-auto p-4 md:w-[400px]">
-        <header className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold">Proof-of-Vibe</h1>
-            <p className="text-xs text-zinc-400">Şehrin canlı katmanı · {activeChain.name}</p>
-          </div>
-          <ConnectButton />
-        </header>
-
-        {POV_ADDRESS === "0x" && (
-          <p className="card text-sm text-amber-300">NEXT_PUBLIC_POV_ADDRESS ayarlı değil: .env.local dosyasına kontrat adresini yaz.</p>
-        )}
-        {data.error && <p className="card text-xs text-red-300">Okuma hatası: {data.error.message.split("\n")[0]}</p>}
-
-        {selected && (
-          <button className="text-xs text-zinc-400 hover:text-white" onClick={() => setSelected(null)}>
-            ← Yeni pin / bounty
-          </button>
-        )}
-        {pin && selected && <PinPanel id={selected.id} pin={pin} />}
-        {bounty && selected && <BountyPanel id={selected.id} bounty={bounty} challengeWindow={data.challengeWindow} />}
-        {!selected && <CreatePanel draft={draft} venues={data.venues} />}
-
-        <Leaderboard pins={data.pins} />
-        <p className="text-center text-[10px] text-zinc-500">
-          {data.pins.length} pin · {data.bounties.length} bounty · {Math.max(0, data.venues.length - 1)} mekân
+    <div className="flex h-dvh flex-col-reverse md:flex-row">
+      <nav aria-label="Ana menü" className="flex shrink-0 border-line bg-surface max-md:border-t md:w-[76px] md:flex-col md:border-r md:p-3 lg:w-[208px]">
+        <p className="mb-5 flex h-10 items-center gap-2 px-1 text-[17px] font-semibold text-tq-deep max-md:hidden">
+          <svg viewBox="0 0 32 32" className="size-8 shrink-0 max-lg:mx-auto" aria-hidden>
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#087a80" />
+            <circle cx="11.5" cy="16" r="2.4" fill="#fff" />
+            <circle cx="20.5" cy="16" r="2.4" fill="#fff" />
+          </svg>
+          <span className="max-lg:sr-only">Proof-of-Vibe</span>
         </p>
-      </aside>
-    </main>
+        <ul className="flex flex-1 md:flex-col md:gap-1">
+          {MENU.map(({ id, label, Icon }) => {
+            const on = tab === id;
+            return (
+              <li key={id} className="max-md:flex-1">
+                <button
+                  type="button"
+                  aria-current={on ? "page" : undefined}
+                  onClick={() => go(id)}
+                  className={`flex w-full items-center gap-3 rounded-lg transition-colors duration-150 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:text-[11px] lg:h-10 lg:px-3 lg:text-sm ${
+                    on ? "bg-tq-wash font-medium text-tq-deep" : "text-soft hover:bg-raised hover:text-ink"
+                  }`}
+                >
+                  <Icon size={18} strokeWidth={1.75} aria-hidden />
+                  <span className="lg:flex-1 lg:text-left">{label}</span>
+                  {!!counts[id] && <span className="text-[13px] tabular-nums max-lg:sr-only">{counts[id]! > 99 ? "99+" : counts[id]}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="max-md:hidden">
+          <WalletButton />
+        </div>
+      </nav>
+
+      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+        <main className="min-h-0 overflow-y-auto border-line bg-page max-md:flex-1 md:w-[372px] md:shrink-0 md:border-r">
+          <div key={panel} className="rise">
+            {task && venue ? (
+              <ProofFlow
+                task={task}
+                venue={venue}
+                submissions={submissions}
+                onBack={() => {
+                  setTask(null);
+                  setAdding(null);
+                }}
+                onSubmit={(p) => {
+                  const id = Date.now();
+                  dispatch({ type: "submit", id, task, venue, ...p });
+                  if (adding) {
+                    setForm(EMPTY_FORM);
+                    // Onaylandıysa yerini mekanın kendi plakası alır; oylamadaysa iğne haritada kalır.
+                    if (decide(p.verdict) === "approved") setDraft(null);
+                  }
+                  return id;
+                }}
+                onDemoVote={demoVote}
+                onDone={() => openVenue(venue.id)}
+              />
+            ) : tab === "add" ? (
+              <AddVenue form={form} draft={draft} onForm={setForm} onLocate={() => locate(setDraft)} onNext={startAdding} />
+            ) : venue ? (
+              <VenueDetail venue={venue} tasks={tasks} onBack={() => setVenueId(null)} onProve={prove} />
+            ) : tab === "venues" ? (
+              <VenueList venues={venues} tasks={tasks} onOpen={openVenue} />
+            ) : tab === "tasks" ? (
+              <TaskBoard tasks={tasks} venues={venues} onProve={prove} />
+            ) : tab === "verify" ? (
+              <VerifyBoard submissions={submissions} onVote={(id, yes) => dispatch({ type: "vote", id, yes })} onDemoVote={demoVote} />
+            ) : (
+              <TerritoryBoard scores={scores} venues={venues} submissions={submissions} onOpen={openVenue} />
+            )}
+          </div>
+        </main>
+
+        {/* isolate: Leaflet'in yüksek z-index'leri haritanın içinde kalır */}
+        <section aria-label="Harita" className="relative isolate min-h-0 max-md:h-[38vh] md:flex-1">
+          <CityMap
+            venues={venues}
+            scores={scores}
+            selectedId={venueId}
+            focus={focus}
+            draft={draft}
+            onSelect={openVenue}
+            onPick={tab === "add" && !adding ? setDraft : undefined}
+          />
+          <div className="absolute left-3 top-3 z-[1000] flex flex-wrap gap-2">
+            <Button kind="quiet" className="px-3" onClick={() => locate()}>
+              <LocateFixed size={16} strokeWidth={1.75} aria-hidden />
+              Konumum
+            </Button>
+            {locationError && <p role="alert" className="flex h-10 items-center rounded-lg bg-surface px-3 text-[13px] text-bad">Konum alınamadı</p>}
+          </div>
+          <div className="absolute right-3 top-3 z-[1000] md:hidden">
+            <WalletButton />
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,110 @@
+"use client";
+
+import L from "leaflet";
+import { useEffect, useMemo } from "react";
+import { MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { type Scores, leaderOf } from "@/lib/store";
+import type { Venue } from "@/lib/venues";
+
+export type LatLng = { lat: number; lng: number };
+
+const PLUG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>';
+
+const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const venueIcon = (v: Venue, on: boolean, mine: boolean) => {
+  const proven = v.outlets.filter((o) => o.proof).length;
+  return L.divIcon({
+    className: `venue-marker${on ? " on" : ""}${mine ? " mine" : ""}`,
+    html: `<span class="in"><span class="plate${proven ? "" : " unproven"}">${PLUG}${proven}</span><span class="name">${escape(v.name)}</span></span>`,
+    iconSize: [0, 0],
+  });
+};
+
+const DRAFT_ICON = L.divIcon({
+  className: "draft-marker",
+  html: '<svg viewBox="0 0 32 40" width="40" height="50" aria-hidden="true"><path d="M16 39C16 39 30 25 30 15A14 14 0 0 0 2 15C2 25 16 39 16 39Z" fill="currentColor" stroke="#fff" stroke-width="2"/><path d="M16 9V21M10 15H22" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
+  iconSize: [40, 50],
+  iconAnchor: [20, 49],
+});
+
+function Follow({ focus }: { focus: LatLng | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!focus) return;
+    const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), 17), { animate, duration: 0.6 });
+  }, [focus, map]);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
+}
+
+function Picker({ onPick }: { onPick: (p: LatLng) => void }) {
+  useMapEvents({ click: (e) => onPick({ lat: e.latlng.lat, lng: e.latlng.lng }) });
+  return null;
+}
+
+export default function CityMap({
+  venues,
+  scores,
+  selectedId,
+  focus,
+  draft,
+  onSelect,
+  onPick,
+}: {
+  venues: Venue[];
+  scores: Scores;
+  selectedId: string | null;
+  focus: LatLng | null;
+  draft: LatLng | null;
+  onSelect: (id: string) => void;
+  /** Yalnızca mekan eklerken verilir: haritaya tıklamak konum seçer. */
+  onPick?: (p: LatLng) => void;
+}) {
+  const markers = useMemo(
+    () => venues.map((v) => ({ v, icon: venueIcon(v, v.id === selectedId, leaderOf(scores[v.id])?.[0] === "me") })),
+    [venues, selectedId, scores],
+  );
+  return (
+    <div className={`h-full ${onPick ? "picking" : ""}`}>
+      <MapContainer center={[40.9862, 29.0262]} zoom={16} className="h-full w-full" zoomControl={false}>
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maxZoom={19}
+        />
+        <ZoomControl position="bottomright" zoomInTitle="Yakınlaştır" zoomOutTitle="Uzaklaştır" />
+        <Follow focus={focus} />
+        {onPick && <Picker onPick={onPick} />}
+        {markers.map(({ v, icon }) => (
+          <Marker
+            key={v.id}
+            position={[v.lat, v.lng]}
+            icon={icon}
+            title={v.name}
+            alt={v.name}
+            zIndexOffset={v.id === selectedId ? 1000 : 0}
+            eventHandlers={{ click: () => onSelect(v.id) }}
+          />
+        ))}
+        {draft && (
+          <Marker
+            position={[draft.lat, draft.lng]}
+            icon={DRAFT_ICON}
+            title="Yeni mekanın konumu"
+            alt="Yeni mekanın konumu"
+            zIndexOffset={2000}
+            draggable={!!onPick}
+            eventHandlers={{ dragend: (e) => onPick?.((e.target as L.Marker).getLatLng()) }}
+          />
+        )}
+      </MapContainer>
+    </div>
+  );
+}
