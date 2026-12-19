@@ -95,7 +95,9 @@ export async function POST(request: Request) {
   if (target.type === "wifi" && !(claim.ssid && claim.pass)) return fail(400, "Ağ adı ve şifreyi yaz");
   if ((target.type === "trait" || newOutlet) && !claim.text) return fail(400, "Bilgiyi yaz");
 
-  const hash = createHash("sha256").update(bytes).digest("hex");
+  // Sunum: ALLOW_SAME_PHOTO=1 iken özete rastgele ek katılır, aynı fotoğraf yeniden gönderilebilir.
+  const salt = process.env.ALLOW_SAME_PHOTO === "1" ? random(8) : "";
+  const hash = createHash("sha256").update(bytes).update(salt).digest("hex");
   const slot = await reserve(targetKey(venue.id, target), player, hash);
   if ("refused" in slot) {
     const [status, message] = REFUSED[slot.refused];

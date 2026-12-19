@@ -14,7 +14,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 async function start(env) {
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-    env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", BRAVE_SEARCH_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", AI_APPROVES: "", MANUAL_APPROVE: "", DEMO_MODE: "1", ...env },
+    env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", BRAVE_SEARCH_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", AI_APPROVES: "", MANUAL_APPROVE: "", ALLOW_SAME_PHOTO: "", DEMO_MODE: "1", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((ok, no) => {
@@ -112,6 +112,20 @@ test("ortak oyun", { timeout: 120_000 }, async (t) => {
     assert.equal(sent.body.stage, "peers");
     assert.equal(sent.body.verdict.checked, false);
     assert.equal((await ali.vote(sent.body.id, true, { demo: true })).status, 403);
+    await stop();
+    stop = await start({ DATABASE_URL });
+  });
+
+  await t.test("ALLOW_SAME_PHOTO açıkken aynı fotoğraf yeniden gönderilir", async () => {
+    const venue = (name) => ({ name, street: "Sümer", category: "cafe", lat: 38.73, lng: 35.47, demo: "screen" });
+    assert.equal((await ali.send(venue("Fabrika"), "g")).status, 409, "ayar kapalıyken");
+    await stop();
+    stop = await start({ DATABASE_URL, ALLOW_SAME_PHOTO: "1" });
+    for (const name of ["Fabrika", "Fabrika 2"]) {
+      const sent = await ali.send(venue(name), "g");
+      assert.equal(sent.status, 201);
+      assert.equal((await fetch(BASE + sent.body.photo)).status, 200);
+    }
     await stop();
     stop = await start({ DATABASE_URL });
   });

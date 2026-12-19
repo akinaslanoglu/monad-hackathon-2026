@@ -98,7 +98,7 @@ test("ana banka", { timeout: 110_000 }, async (t) => {
   const DATABASE_URL = pathToFileURL(join(dir, "test.db")).href;
   const start = async () => {
     const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-      env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "1", MANUAL_APPROVE: "1", DEMO_MODE: "1", DATABASE_URL, MONAD_RPC_URL: `http://127.0.0.1:${node.address().port}` },
+      env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "1", MANUAL_APPROVE: "1", ALLOW_SAME_PHOTO: "", DEMO_MODE: "1", DATABASE_URL, MONAD_RPC_URL: `http://127.0.0.1:${node.address().port}` },
       stdio: ["ignore", "pipe", "ignore"],
     });
     await new Promise((ok, no) => {
