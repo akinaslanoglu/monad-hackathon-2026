@@ -1,16 +1,33 @@
 import { http, createConfig } from "wagmi";
 import { hardhat, monadTestnet } from "wagmi/chains";
-import { injected } from "wagmi/connectors";
+import { injected, metaMask } from "wagmi/connectors";
 
 // NEXT_PUBLIC_CHAIN=local -> yerel Hardhat düğümü (npx hardhat node), aksi halde Monad testnet.
 const useLocal = process.env.NEXT_PUBLIC_CHAIN === "local";
 export const activeChain = useLocal ? hardhat : monadTestnet;
 
+// MetaMask: bilgisayarda eklentiyi açar; eklenti yoksa telefondaki MetaMask için QR gösterir.
+// injected(): Rabby gibi diğer tarayıcı cüzdanları için yedek.
+const connectors = [
+  metaMask({
+    dapp: {
+      name: "GeoSnap",
+      url: typeof window === "undefined" ? "http://localhost:3000" : window.location.origin,
+    },
+    analytics: { enabled: false },
+  }),
+  injected(),
+];
+
+/** Monad explorer'da adres/işlem linki */
+export const explorer = (kind: "address" | "tx", id: string) =>
+  activeChain.blockExplorers?.default.url ? `${activeChain.blockExplorers.default.url}/${kind}/${id}` : undefined;
+
 export const config = useLocal
-  ? createConfig({ chains: [hardhat], connectors: [injected()], transports: { [hardhat.id]: http() }, ssr: true })
+  ? createConfig({ chains: [hardhat], connectors, transports: { [hardhat.id]: http() }, ssr: true })
   : createConfig({
       chains: [monadTestnet],
-      connectors: [injected()],
+      connectors,
       transports: { [monadTestnet.id]: http() },
       ssr: true,
     });
