@@ -52,7 +52,7 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
           <Line mark={at(2, pass(verdict.truth))} label="Orada çekilmiş, ekrandan değil" value={revealed > 2 ? `%${verdict.truth}` : undefined} />
           <Line
             mark={at(3, verdict.webRefs ? "ok" : "note")}
-            label="İnternette eşleşen fotoğraf"
+            label="İnternette örtüşen kaynak"
             value={revealed > 3 ? (verdict.webRefs ? `${verdict.webRefs}` : "yok") : undefined}
           />
         </ul>
@@ -67,6 +67,7 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
               <span className="absolute -bottom-1 -top-1 w-0.5 bg-ink" style={{ left: `${PASS_SCORE}%` }} />
             </div>
             <p className="mt-1 text-right text-xs text-soft">Eşik %{PASS_SCORE}</p>
+            {verdict.reason && <p className="mt-2 text-[13px] leading-5 text-soft">{verdict.reason}</p>}
           </div>
         )}
       </Step>
@@ -79,7 +80,11 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
         ) : (
           <>
             <p className="text-sm leading-5 text-soft">
-              {verdict.webRefs === 0 ? "İnternette bu mekanın fotoğrafı yok, karar kullanıcılarda" : "Skor eşiğin altında, karar kullanıcılarda"}
+              {verdict.webRefs === 0
+                ? "İnternette fotoğrafla örtüşen bilgi yok, karar kullanıcılarda"
+                : verdict.located === false
+                  ? "Cihaz konumu alınamadı, karar kullanıcılarda"
+                  : "Skor eşiğin altında, karar kullanıcılarda"}
             </p>
             <ul className="mt-1">
               {Array.from({ length: PEERS_NEEDED }, (_, i) => (
