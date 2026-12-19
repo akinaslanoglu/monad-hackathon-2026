@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowLeft, Camera } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { Claim, Submission } from "@/lib/store";
 import { type Task, TRAIT_LABEL, type Venue } from "@/lib/venues";
-import { type DemoCase, type Verdict, inspect } from "@/lib/verify";
+import { type DemoCase, type Verdict, inspect, inspectDemo, isLive } from "@/lib/verify";
 import { ReviewTrail } from "./ReviewTrail";
 import { Button, Field, inputClass } from "./ui";
 
@@ -34,8 +34,15 @@ export function ProofFlow({
   const [shot, setShot] = useState<DemoCase>("real");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [revealed, setRevealed] = useState(0);
+  /** Sunucuda yapay zeka açık mı? null: henüz bilinmiyor */
+  const [live, setLive] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
   const [sentId, setSentId] = useState<number | null>(null);
   const sent = submissions.find((s) => s.id === sentId);
+
+  useEffect(() => {
+    isLive().then(setLive, (e: Error) => setError(e.message));
+  }, []);
 
   const { target } = task;
   const isNewOutlet = target.type === "outlet" && !venue.outlets.some((o) => o.n === target.n);
@@ -65,9 +72,23 @@ export function ProofFlow({
       setError("Önce fotoğraf ekle");
       return;
     }
-    // Yeni mekanın internet fotoğrafı sayısını ajan bulacak; demoda örnek sayı kullanılır.
-    const webRefs = target.type === "venue" ? 12 : venue.webRefs;
-    const v = await inspect({ photo: file, lat: venue.lat, lng: venue.lng, webRefs }, shot);
+    setError(null);
+    setBusy(true);
+    let v: Verdict;
+    try {
+      v = live
+        ? await inspect({
+            photo: file, name: venue.name, street: venue.street, lat: venue.lat, lng: venue.lng, brief: task.brief,
+            claim: Object.entries(claim).map(([k, x]) => `${k}: ${x}`).join(", "),
+          })
+        : // Yeni mekanın internet izi bilinmiyor; demoda örnek sayı kullanılır.
+          inspectDemo(file, target.type === "venue" ? 12 : venue.webRefs, shot);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "İnceleme tamamlanamadı, tekrar dene");
+      return;
+    } finally {
+      setBusy(false);
+    }
     setVerdict(v);
     for (let i = 1; i <= 5; i++) {
       await sleep(550);
@@ -141,9 +162,9 @@ export function ProofFlow({
             </Field>
           )}
 
-          <fieldset className="rounded-xl bg-raised p-3">
+          {live === false && <fieldset className="rounded-xl bg-raised p-3">
             <legend className="sr-only">Demo senaryosu</legend>
-            <p className="text-[13px] leading-5 text-soft">Demo: yapay zeka ajanı henüz bağlı değil, sonucu buradan seç</p>
+            <p className="text-[13px] leading-5 text-soft">Demo: sunucuda yapay zeka anahtarı yok, sonucu buradan seç</p>
             <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-surface p-1">
               {(cases).map(([id, label]) => (
                 <label key={id} className="cursor-pointer">
@@ -154,9 +175,10 @@ export function ProofFlow({
                 </label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
 
-          <Button type="submit" className="h-11 w-full">İncelemeye gönder</Button>
+          <Button type="submit" className="h-11 w-full" disabled={live === null || busy}>{busy ? "Yapay zeka inceliyor…" : "İncelemeye gönder"}</Button>
+          {live && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
         </form>
       ) : (
         <div className="rise space-y-5 px-5">

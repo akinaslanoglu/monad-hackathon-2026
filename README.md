@@ -71,7 +71,11 @@ Kontratı değiştirirseniz: `cd contracts && npm run abi` (ABI'yi `app/lib/abi.
 - `/` Yeni arayüz: mekanlar, mekan ekleme, görevler, iki aşamalı doğrulama, hakimiyet. Şimdilik örnek veriyle, tarayıcı belleğinde çalışır.
 - `/zincir` Kontrata bağlı ilk sürüm (pin, bahşiş, bounty). Aşağıdaki demo akışı bu sayfada.
 
-Yapay zeka ajanı `app/lib/verify.ts` içindeki `inspect` fonksiyonuna bağlanacak: fotoğraf ve konumu alır, puanları döner.
+### Yapay zeka doğrulaması
+
+Fotoğrafı `POST /api/inspect` inceler: model mekanı internette arar (`app/lib/vlm.ts`), puan verir; skoru ve ödül kararını kod hesaplar (`app/lib/verify.ts`).
+
+Açmak için `app/.env.local` dosyasına `ANTHROPIC_API_KEY` ekleyip sunucuyu yeniden başlatın. Anahtar yalnızca sunucuda kalır; adının başına `NEXT_PUBLIC_` koymayın. Anahtar yoksa uygulama demo seçimiyle çalışır. Telefonda konum için HTTPS gerekir.
 
 ## Demo akışı
 
