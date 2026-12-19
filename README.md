@@ -1,0 +1,74 @@
+# Proof-of-Vibe 📍💰
+
+**Şehrin canlı, zincir üstü katmanı. Monad üzerinde.**
+
+- **Vibe pin'leri:** Bulunduğun kafeye anlık durum bırak (🔌 priz var, 🔥 kalabalık, ☕ kahve efsane). Pin'ler 3 saatte solar. Faydalı pin'e tek tıkla mikro-bahşiş at; para doğrudan pin sahibine gider.
+- **Geo-bounty:** Haritaya ödüllü görev bırak ("Salonda boş priz var mı? Foto at"). Ödül kontratta kilitlenir (escrow).
+
+## Güven modeli
+
+Blockchain fiziksel dünyayı göremez (oracle problemi). Sahte kanıtı imkânsız yapmıyoruz, pahalı ve görünür yapıyoruz:
+
+| Mekanizma | Ne işe yarar |
+|---|---|
+| **QR check-in** | Mekândaki QR bir imza anahtarı taşır. Uygulama `(kontrat, chainId, bountyId, çözücü)` mesajını bununla imzalar; kontrat doğrular. İmza çözücüye bağlı, başkası kullanamaz. |
+| **Bölünmüş ödeme** | Kanıt gelince payın bir kısmı (ör. %30) anında, kalanı onayda ödenir. |
+| **İtiraz süresi** | Görev veren süre içinde reddedebilir (kalan pay ona döner). Reddetmezse kalan pay herkes tarafından serbest bırakılabilir: görev veren parayı rehin tutamaz. |
+| **Birden fazla onaylayıcı** | Bir bounty'yi N kişi bağımsız onaylar, ödül N'e bölünür. |
+| **Zincir üstü itibar** | Alınan bahşiş, onaylanan/reddedilen görev sayısı herkese açık. |
+| **Hâlâ doğru 👍** | Pin'leri başkaları onaylayarak güvenilirliğini artırır. |
+
+**Gelecek:** dinamik (dönen) QR, hakem/DAO ile anlaşmazlık çözümü, çözücü teminatı (stake).
+
+## Yapı
+
+```
+contracts/   Hardhat 3 + Solidity (ProofOfVibe.sol + Solidity testleri)
+app/         Next.js + wagmi/viem + Leaflet (OpenStreetMap)
+```
+
+## Hızlı başlangıç (yerel, cüzdan parası gerekmez)
+
+```bash
+# 1) Kontratlar
+cd contracts && npm install
+npm test                                   # 12 Solidity testi
+npx hardhat node                           # ayrı terminalde açık kalsın
+npx hardhat ignition deploy ignition/modules/ProofOfVibe.ts --network localhost
+POV_ADDRESS=<adres> npx hardhat run scripts/seed.ts --network localhost
+
+# 2) Frontend
+cd ../app && npm install
+cp .env.example .env.local                 # NEXT_PUBLIC_POV_ADDRESS=<adres>, NEXT_PUBLIC_CHAIN=local
+npm run dev                                # http://localhost:3000
+```
+
+MetaMask'a Hardhat ağını (RPC `http://127.0.0.1:8545`, chain ID 31337) ve `npx hardhat node` çıktısındaki test hesaplarından birini ekleyin.
+
+## Monad testnet'e deploy
+
+1. Deploy için **ayrı bir test cüzdanı** açın (ana cüzdanınızı kullanmayın).
+2. [Faucet](https://faucet.monad.xyz)'ten test MON alın.
+3. Private key'i Hardhat keystore'a kaydedin (repoya asla girmez):
+   ```bash
+   cd contracts
+   npx hardhat keystore set MONAD_PRIVATE_KEY
+   ```
+4. Deploy ve örnek veri:
+   ```bash
+   npm run deploy
+   SEED_LAT=<salon enlemi> SEED_LNG=<salon boylamı> npm run seed
+   ```
+   `seed` bir mekân kaydeder ve QR içeriğini `contracts/venue-qr.txt` dosyasına yazar (git'e girmez). Bu metni QR'a çevirip salona asın.
+5. `app/.env.local` içinde `NEXT_PUBLIC_POV_ADDRESS`'i yeni adresle güncelleyin, `NEXT_PUBLIC_CHAIN`'i boş bırakın.
+
+Ağ: Monad Testnet, chain ID `10143`, RPC `https://testnet-rpc.monad.xyz`.
+
+Kontratı değiştirirseniz: `cd contracts && npm run abi` (ABI'yi `app/lib/abi.ts`'e kopyalar).
+
+## Demo akışı
+
+1. Harita açık: salondaki pin'ler canlı.
+2. Jüri üyesi "Salonda boş priz var mı?" bounty'si açar: 0.05 MON, 2 onaylayıcı, %30 peşin.
+3. Takımdan biri QR'ı okutup kanıt gönderir: peşin pay **anında** cüzdanında.
+4. Jüri prize bakar, "Onayla" der: kalan pay geçer. Onay süresi ekranda görünür (Monad hızı).
