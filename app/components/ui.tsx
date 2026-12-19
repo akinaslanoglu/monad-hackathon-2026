@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, CircleDashed, Hand, Users } from "lucide-react";
+import { BadgeCheck, CircleDashed, Hand, Users, X } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import type { Proof } from "@/lib/venues";
@@ -50,10 +50,18 @@ export function CategoryIcon({ category, size = 18 }: { category: Category; size
 
 export function PanelHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="px-5 pb-4 pt-5">
-      <h1 className="text-2xl font-medium leading-8">{title}</h1>
-      {children && <p className="mt-1 text-sm leading-5 text-soft">{children}</p>}
+    <header className="px-5 pb-5 pt-6 md:px-8 md:pt-8">
+      <h1 className="text-[32px] font-medium leading-10">{title}</h1>
+      {children && <p className="mt-1 max-w-[640px] text-[15px] leading-6 text-soft">{children}</p>}
     </header>
+  );
+}
+
+export function CloseButton({ label, onClick, className = "" }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} className={`grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-surface text-soft transition-colors duration-150 hover:bg-raised hover:text-ink ${className}`}>
+      <X size={20} strokeWidth={1.75} aria-hidden />
+    </button>
   );
 }
 

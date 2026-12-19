@@ -75,6 +75,22 @@ const SCENES: Record<Exclude<SceneKind, "facade">, ReactNode> = {
       <circle cx="292" cy="64" r="27" fill="#fdfdfb" /><circle cx="292" cy="64" r="19" fill="#5b3a24" /><circle cx="292" cy="64" r="19" fill="none" stroke="#d9b98c" strokeWidth="3" />
     </>
   ),
+  // Yazılar, lib/game.ts'teki örnek Wi-Fi gönderimiyle aynıdır.
+  wifi: (
+    <>
+      <rect width="320" height="200" fill="#9a6d46" />
+      <path d="M0 50H320M0 100H320M0 150H320" stroke="#000" strokeOpacity="0.14" />
+      <rect x="66" y="42" width="196" height="122" rx="6" fill="#000" opacity="0.2" />
+      <rect x="62" y="36" width="196" height="122" rx="6" fill="#fbfaf6" />
+      <path d="M144 66A23 23 0 0 1 176 66M150 73A14 14 0 0 1 170 73" fill="none" stroke="#0b7c80" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="160" cy="81" r="3.5" fill="#0b7c80" />
+      <g fill="#1b2b2c" textAnchor="middle" fontWeight="600">
+        <text x="160" y="112" fontSize="17">Otak14</text>
+        <text x="160" y="138" fontSize="17">erciyes-3917</text>
+      </g>
+      <circle cx="296" cy="40" r="27" fill="#fdfdfb" /><circle cx="296" cy="40" r="19" fill="#5b3a24" />
+    </>
+  ),
   tables: (
     <>
       <rect width="320" height="200" fill="#dbe6e4" />
@@ -176,6 +192,7 @@ const SCENES: Record<Exclude<SceneKind, "facade">, ReactNode> = {
 const SCENE_ALT: Record<SceneKind, string> = {
   facade: "mekanın girişi ve tabelası",
   menu: "masada açık menü",
+  wifi: "masada Wi-Fi adı ve şifresi yazan kart",
   tables: "çalışma masaları ve oturma düzeni",
   window: "pencere altında, duvarda priz",
   bench: "sedirin üstünde, duvarda priz",

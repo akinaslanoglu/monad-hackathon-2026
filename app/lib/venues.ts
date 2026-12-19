@@ -5,7 +5,7 @@ import type { Category } from "./categories";
 /** Bilginin nasıl doğrulandığı: yapay zeka tek başına, iki kişi onayıyla, sunumda elle, ya da henüz doğrulanmadı. */
 export type Proof = "ai" | "peers" | "manual" | null;
 
-export type SceneKind = "window" | "bench" | "counter" | "column" | "floor" | "facade" | "menu" | "tables";
+export type SceneKind = "window" | "bench" | "counter" | "column" | "floor" | "facade" | "menu" | "tables" | "wifi";
 export type PlanKind = "corner" | "long" | "hall";
 
 export type Outlet = {
@@ -25,7 +25,7 @@ export type TraitKey = "noise" | "laptop" | "seats";
 export type Trait = { value: string; proof: Proof } | null;
 
 /** Mekanın genel fotoğrafları */
-export type ShotKey = "entrance" | "menu" | "workspace";
+export type ShotKey = "entrance" | "menu" | "workspace" | "order" | "corner";
 export type Shot = { proof: Proof; photo?: string } | null;
 
 export type Venue = {
@@ -36,6 +36,8 @@ export type Venue = {
   category: Category;
   street: string;
   hours: string;
+  /** Ekleyenin kısa tanıtımı; kanıtlanmaz */
+  about?: string;
   lat: number;
   lng: number;
   /** İnternette karşılaştırılabilecek fotoğraf sayısı. 0 ise ikinci aşama zorunlu. */
@@ -44,7 +46,7 @@ export type Venue = {
   wifi: Wifi | null;
   traits: Record<TraitKey, Trait>;
   /** Mekanın genel fotoğrafları; null ise henüz çekilmedi */
-  shots: Record<ShotKey, Shot>;
+  shots: Partial<Record<ShotKey, Shot>>;
   outlets: Outlet[];
 };
 
@@ -54,11 +56,39 @@ export const TRAIT_LABEL: Record<TraitKey, string> = {
   seats: "Oturma yeri",
 };
 
-const SHOT_TASKS: Record<ShotKey, Pick<Task, "title" | "brief" | "reward" | "points">> = {
-  entrance: { title: "Girişi ve tabelayı çek", brief: "Mekanın dış cephesi ve adının yazdığı tabela aynı karede görünmeli", reward: "0.05", points: 10 },
-  menu: { title: "Güncel menüyü çek", brief: "Mekanın menüsü okunaklı biçimde görünmeli", reward: "0.05", points: 10 },
-  workspace: { title: "Çalışma alanını göster", brief: "Masalar ve oturma düzeni görünmeli", reward: "0.08", points: 15 },
+type TaskText = Pick<Task, "title" | "brief" | "reward" | "points">;
+
+const SHOT_TASKS: Record<ShotKey, TaskText> = {
+  menu: { title: "Bugün menüde ne var?", brief: "Menüyü okunacak kadar yakından çek", reward: "0.05", points: 10 },
+  order: { title: "Ne yedin, ne içtin?", brief: "Siparişini masada çek, arkada mekan da görünsün", reward: "0.05", points: 10 },
+  workspace: { title: "Oturduğun masayı göster", brief: "Masalar ve oturma düzeni görünsün", reward: "0.08", points: 15 },
+  corner: { title: "En sevdiğin köşe neresi?", brief: "Mekanda oturmayı en sevdiğin yeri çek", reward: "0.05", points: 10 },
+  entrance: { title: "Kapıdan nasıl görünüyor?", brief: "Giriş ve adının yazdığı tabela aynı karede olsun", reward: "0.05", points: 10 },
 };
+
+const TRAIT_TASKS: Record<TraitKey, Pick<Task, "title" | "brief">> = {
+  noise: { title: "İçerisi şu an ne kadar sesli?", brief: "Salonu çek, sesi bir iki kelimeyle anlat" },
+  laptop: { title: "Laptopla oturan var mı?", brief: "Salonu çek, laptopla oturmaya izin verilip verilmediğini yaz" },
+  seats: { title: "Arkadaşlarla sığar mıyız?", brief: "Salonu çek, kaç kişilik yer olduğunu yaz" },
+};
+
+/** Priz görevi, kişinin oturduğu yerden sorulur. */
+const OUTLET_TITLE: Partial<Record<SceneKind, string>> = {
+  window: "Pencere kenarında şarj olur mu?",
+  bench: "Sedirde otururken şarj olur mu?",
+  counter: "Barda otururken şarj olur mu?",
+  column: "Kolonun yanında şarj olur mu?",
+  floor: "Ortak masada şarj olur mu?",
+};
+
+/** Görevin adı. `scene`, yeri bilinen prizin nerede olduğudur. */
+export function taskTitle(t: Target, scene?: SceneKind): string {
+  if (t.type === "venue") return "Mekanı kanıtla";
+  if (t.type === "wifi") return "Wi-Fi şifresini öğren";
+  if (t.type === "shot") return SHOT_TASKS[t.key].title;
+  if (t.type === "trait") return TRAIT_TASKS[t.key].title;
+  return (scene && OUTLET_TITLE[scene]) ?? "Laptopunu nerede şarj ettin?";
+}
 
 export type Target = { type: "venue" } | { type: "wifi" } | { type: "outlet"; n: number } | { type: "trait"; key: TraitKey } | { type: "shot"; key: ShotKey };
 
@@ -70,46 +100,55 @@ export const targetKey = (venueId: string, t: Target) =>
 /** Görevler ayrı tutulmaz: mekanın eksik ya da kanıtsız her bilgisi bir görevdir. */
 export function openTasks(v: Venue): Task[] {
   const tasks: Task[] = [];
+  const add = (target: Target, t: Omit<TaskText, "title">, scene?: SceneKind) => tasks.push({ venueId: v.id, target, title: taskTitle(target, scene), ...t });
   if (!v.wifi?.proof) {
-    tasks.push({ venueId: v.id, target: { type: "wifi" }, title: "Wi-Fi bilgisini bul", brief: "Wi-Fi adı ve şifresinin yazdığı tabela, fiş ya da kart okunaklı görünmeli", reward: "0.10", points: 20 });
+    add({ type: "wifi" }, { brief: "Kasaya sor, şifrenin yazdığı kartı, fişi ya da tabelayı çek. İki farklı kullanıcı doğrular", reward: "0.10", points: 20 });
   }
   for (const o of v.outlets) {
-    if (!o.proof) {
-      tasks.push({ venueId: v.id, target: { type: "outlet", n: o.n }, title: `${o.n} numaralı prizi göster`, brief: `${o.spot}. Priz ve etrafındaki oturma alanı aynı karede görünmeli`, reward: "0.10", points: 20 });
-    }
+    if (!o.proof) add({ type: "outlet", n: o.n }, { brief: `${o.spot}. Priz ve yanındaki oturma yeri aynı karede görünsün`, reward: "0.10", points: 20 }, o.scene);
   }
   // Krokisi olmayan (kullanıcının eklediği) mekanda priz listesi kullanıcıların ekledikleriyle büyür.
   if (!v.plan) {
-    const n = v.outlets.length + 1;
-    tasks.push({ venueId: v.id, target: { type: "outlet", n }, title: n === 1 ? "Prizlerin yerini göster" : "Yeni priz ekle", brief: "Müşterilerin kullanabileceği bir priz ve etrafındaki oturma alanı görünmeli", reward: "0.10", points: 20 });
+    add({ type: "outlet", n: v.outlets.length + 1 }, { brief: "Kullandığın prizi ve yanındaki oturma yerini aynı karede çek", reward: "0.10", points: 20 });
   }
   for (const key of Object.keys(SHOT_TASKS) as ShotKey[]) {
-    if (!v.shots[key]?.proof) tasks.push({ venueId: v.id, target: { type: "shot", key }, ...SHOT_TASKS[key] });
+    if (!v.shots[key]?.proof) add({ type: "shot", key }, { brief: SHOT_TASKS[key].brief, reward: SHOT_TASKS[key].reward, points: SHOT_TASKS[key].points });
   }
-  for (const key of Object.keys(TRAIT_LABEL) as TraitKey[]) {
-    if (!v.traits[key]?.proof) {
-      tasks.push({ venueId: v.id, target: { type: "trait", key }, title: `${TRAIT_LABEL[key]} bilgisini ekle`, brief: "Salonun geneli görünmeli, bilgiyi kısaca yaz", reward: "0.02", points: 5 });
-    }
+  for (const key of Object.keys(TRAIT_TASKS) as TraitKey[]) {
+    if (!v.traits[key]?.proof) add({ type: "trait", key }, { brief: TRAIT_TASKS[key].brief, reward: "0.02", points: 5 });
   }
   return tasks;
 }
 
-/** Haritada işaretlenen yeni mekan: var olduğu dahil her şeyi kanıt ister. */
-export const newVenue = (p: { name: string; category: Category; street: string; lat: number; lng: number }): Venue => ({
-  ...p, id: `v${Date.now()}`, sample: false, hours: "", webRefs: 0, plan: null, wifi: null, outlets: [],
-  traits: { noise: null, laptop: null, seats: null },
-  shots: { entrance: null, menu: null, workspace: null },
-});
+export type VenueDraft = {
+  name: string; category: Category; street: string; hours: string; about: string; lat: number; lng: number;
+  traits: Record<TraitKey, string>;
+  /** Prizlerin yeri, en fazla MAX_OUTLETS */
+  outlets: string[];
+};
+
+export const MAX_OUTLETS = 6;
+
+/** Haritada işaretlenen yeni mekan: ekleyenin yazdıkları görünür ama kanıtlanana kadar her biri açık görevdir. */
+export const newVenue = ({ traits, outlets, ...p }: VenueDraft): Venue => {
+  const trait = (value: string): Trait => (value ? { value, proof: null } : null);
+  return {
+    ...p, id: `v${Date.now()}`, sample: false, webRefs: 0, plan: null, wifi: null,
+    outlets: outlets.map((spot, i) => ({ n: i + 1, spot, proof: null })),
+    traits: { noise: trait(traits.noise), laptop: trait(traits.laptop), seats: trait(traits.seats) },
+    shots: { entrance: null, menu: null, workspace: null },
+  };
+};
 
 export const venueTask = (v: Venue): Task => ({
-  venueId: v.id, target: { type: "venue" }, title: "Mekanı kanıtla", brief: "Tabela ve giriş kapısı aynı karede olsun", reward: "0.05", points: 10,
+  venueId: v.id, target: { type: "venue" }, title: taskTitle({ type: "venue" }), brief: "Tabela ve giriş kapısı aynı karede olsun. Priz, menü ve masaları mekan eklendikten sonra çekersin", reward: "0.05", points: 10,
 });
 
 export const VENUES: Venue[] = [
   {
     id: "kiyi", sample: true, name: "Avlu Kahve", category: "cafe", street: "Hunat Hatun Caddesi", hours: "08.00 – 23.00",
     lat: 38.72235, lng: 35.4916, webRefs: 34, plan: "corner",
-    wifi: { ssid: "AvluKahve_Misafir", pass: "filtre2026", mbps: 48, proof: "ai" },
+    wifi: { ssid: "AvluKahve_Misafir", pass: "filtre2026", mbps: 48, proof: "peers" },
     traits: {
       noise: { value: "Öğlene kadar sakin", proof: "peers" },
       laptop: { value: "Hafta içi serbest", proof: "ai" },
@@ -126,7 +165,7 @@ export const VENUES: Venue[] = [
   {
     id: "defter", sample: true, name: "Defter Kafe", category: "library", street: "Tekin Sokak", hours: "09.00 – 00.00",
     lat: 38.7239, lng: 35.485, webRefs: 18, plan: "hall",
-    wifi: { ssid: "Defter-5G", pass: "kareli-defter", mbps: 92, proof: "ai" },
+    wifi: { ssid: "Defter-5G", pass: "kareli-defter", mbps: 92, proof: "peers" },
     traits: {
       noise: { value: "Sessiz salon var", proof: "ai" },
       laptop: { value: "Süre sınırı yok", proof: "ai" },
@@ -178,7 +217,7 @@ export const VENUES: Venue[] = [
   {
     id: "rihtim", sample: true, name: "Otak 14", category: "cafe", street: "Otak Sokak", hours: "09.00 – 22.00",
     lat: 38.7251, lng: 35.4878, webRefs: 52, plan: "long",
-    wifi: { ssid: "Otak14", pass: "erciyes-3917", mbps: 35, proof: "ai" },
+    wifi: null,
     traits: { noise: { value: "Cadde sesi var", proof: "ai" }, laptop: { value: "Serbest", proof: "ai" }, seats: { value: "26 kişilik", proof: "ai" } },
     shots: { entrance: { proof: "ai" }, menu: { proof: "ai" }, workspace: null },
     outlets: [
@@ -190,7 +229,7 @@ export const VENUES: Venue[] = [
   {
     id: "sofra", sample: true, name: "Sofra Hunat", category: "restaurant", street: "Hoca Ahmet Yesevi Bulvarı", hours: "12.00 – 00.00",
     lat: 38.7218, lng: 35.496, webRefs: 27, plan: "corner",
-    wifi: { ssid: "SofraHunat", pass: "yaprak-sarma", mbps: 30, proof: "ai" },
+    wifi: { ssid: "SofraHunat", pass: "yaprak-sarma", mbps: 30, proof: "peers" },
     traits: { noise: { value: "Akşamları canlı", proof: "ai" }, laptop: { value: "Öğle servisi dışında", proof: "peers" }, seats: { value: "54 kişilik", proof: "ai" } },
     shots: { entrance: { proof: "ai" }, menu: null, workspace: { proof: "ai" } },
     outlets: [

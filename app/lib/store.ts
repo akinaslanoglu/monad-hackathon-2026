@@ -31,12 +31,12 @@ export function useRefreshGame() {
 
 export type Proposal = { task: Task; venue: Venue; photo: File; claim: Claim; demo: DemoCase; wallet?: string };
 
-const EMPTY = { venues: VENUES, submissions: [], scores: {}, busy: [], live: null, demo: false, canPlay: false };
+const EMPTY = { venues: VENUES, submissions: [], scores: {}, busy: [], live: null, demo: false, canPlay: false, canVote: false };
 
 export function useVibeStore() {
   const { data, error } = useGame();
   const refresh = useRefreshGame();
-  const { venues, submissions, scores, busy, live, demo: demoMode, canPlay } = data ?? EMPTY;
+  const { venues, submissions, scores, busy, live, demo: demoMode, canPlay, canVote } = data ?? EMPTY;
   const tasks = useMemo(() => tasksOf(venues, busy), [venues, busy]);
 
   const voting = useMutation({
@@ -45,12 +45,14 @@ export function useVibeStore() {
   });
 
   async function submit({ task, venue, photo, claim, demo, wallet }: Proposal): Promise<Submission> {
-    const [image, device] = await Promise.all([shrink(photo), live ? locateDevice() : null]);
+    const [image, device] = await Promise.all([shrink(photo), live && task.target.type !== "wifi" ? locateDevice() : null]);
     const form = new FormData();
     form.set("photo", image, "photo.jpg");
     if (task.target.type === "venue") {
-      const { name, street, category, lat, lng } = venue;
-      for (const [k, v] of Object.entries({ name, street, category, lat, lng })) form.set(k, String(v));
+      const { name, street, category, lat, lng, hours, about = "" } = venue;
+      for (const [k, v] of Object.entries({ name, street, category, lat, lng, hours, about })) form.set(k, String(v));
+      for (const [k, v] of Object.entries(venue.traits)) form.set(k, v?.value ?? "");
+      for (const o of venue.outlets) form.set(`outlet${o.n}`, o.spot);
     } else {
       form.set("task", targetKey(task.venueId, task.target));
     }
@@ -86,5 +88,5 @@ export function useVibeStore() {
     }
   }
 
-  return { venues, submissions, scores, tasks, live, demo: demoMode, canPlay, offline: error?.message ?? null, submit, approve: data?.manualApprove ? approve : undefined, paid, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
+  return { venues, submissions, scores, tasks, live, demo: demoMode, canPlay, canVote, offline: error?.message ?? null, submit, approve: data?.manualApprove ? approve : undefined, paid, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
 }

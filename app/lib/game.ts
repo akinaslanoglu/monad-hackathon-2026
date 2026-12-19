@@ -1,6 +1,6 @@
 import { formatEther, parseEther } from "viem";
-import { type SceneKind, type Target, type Task, type Venue, VENUES, openTasks, targetKey } from "./venues";
-import { PEERS_NEEDED, type Stage, type Verdict } from "./verify";
+import { type SceneKind, type Target, type Task, type Venue, VENUES, openTasks, targetKey, taskTitle } from "./venues";
+import { BY_PEOPLE, PEERS_NEEDED, type Stage, type Verdict } from "./verify";
 
 // Sunucu ve arayüzün ortak oyun kuralları. Veritabanına ya da tarayıcıya dokunmaz.
 
@@ -41,7 +41,7 @@ export type Stored = SubmissionData & {
 };
 
 /** Gönderimin, bakan oyuncuya gösterilen hali */
-export type Submission = Omit<Stored, "player"> & { by: string; mine: boolean };
+export type Submission = Omit<Stored, "player"> & { by: string; mine: boolean; /** Hazır örnek: oylanır ama göndereni gerçek olmadığı için ödenmez */ sample: boolean };
 
 /** İşletmenin puan karşılığı verdiği indirim */
 export type Offer = { id: string; venueId: string; title: string; cost: number };
@@ -77,6 +77,7 @@ export type GameState = {
   points: number;
   /** Bu oturum fotoğraf gönderip oy verebilir mi? */
   canPlay: boolean;
+  canVote: boolean;
   /** Ödülleri kendiliğinden ödeyen ana bankanın adresi; yoksa ödeme elle yapılır */
   bank: `0x${string}` | null;
   /** Ana bankada MON bitti, ödemeler bekliyor */
@@ -85,18 +86,37 @@ export type GameState = {
   nonce: string;
 };
 
-const seed = (venueId: string, target: Target, player: string, yes: number, scene: SceneKind) => {
+const seed = (venueId: string, target: Target, player: string, yes: number, scene: SceneKind, more: { claim?: Claim; verdict?: Partial<Verdict> } = {}) => {
   const venue = VENUES.find((v) => v.id === venueId)!;
   const { title, reward, points } = openTasks(venue).find((t) => targetKey(venueId, t.target) === targetKey(venueId, target))!;
-  const verdict = { constraint: 93, place: 92, truth: 90, webRefs: venue.webRefs, score: 91 };
-  const data: SubmissionData = { venueId, venueName: venue.name, target, title, reward, points, scene, claim: {}, verdict };
+  const verdict = { constraint: 93, place: 92, truth: 90, webRefs: venue.webRefs, score: 91, ...more.verdict };
+  const data: SubmissionData = { venueId, venueName: venue.name, target, title, reward, points, scene, claim: more.claim ?? {}, verdict };
   return { player, yes, data };
 };
 
-/** Boş veritabanına yazılan örnek gönderimler */
+/** Veritabanında olmayan örnek gönderimler açılışta yazılır. Sıra numara verir: yenisi sona eklenir. */
 export const SEED_SUBMISSIONS = [
   seed("mola", { type: "outlet", n: 3 }, "0x4f1c…a20e", 1, "window"),
   seed("yokus", { type: "outlet", n: 2 }, "0x91bd…7c34", 0, "window"),
+  seed("rihtim", { type: "wifi" }, "0x7ae2…51d8", 1, "wifi", { claim: { ssid: "Otak14", pass: "erciyes-3917" }, verdict: BY_PEOPLE }),
+  seed("sofra", { type: "shot", key: "menu" }, "0x4f1c…a20e", 1, "menu", {
+    verdict: { constraint: 84, place: 76, truth: 81, score: 80, reason: "Menü net görünüyor, hangi mekana ait olduğu kareden anlaşılmıyor." },
+  }),
+  seed("defter", { type: "shot", key: "corner" }, "0xc3f0…9b16", 1, "bench", {
+    verdict: { constraint: 82, place: 79, truth: 85, score: 82, reason: "Oturma köşesi görünüyor, mekanı ayırt eden bir işaret yok." },
+  }),
+  seed("mola", { type: "trait", key: "seats" }, "0x7ae2…51d8", 1, "tables", {
+    claim: { text: "30 kişilik" },
+    verdict: { constraint: 78, place: 83, truth: 88, score: 84, reason: "Masalar görünüyor, salonun tamamı karede olmadığı için sayı doğrulanamadı." },
+  }),
+  seed("yokus", { type: "trait", key: "laptop" }, "0xc3f0…9b16", 0, "tables", {
+    claim: { text: "Hafta içi serbest" },
+    verdict: { constraint: 74, place: 80, truth: 86, score: 81, reason: "Çalışma masaları görünüyor, kuralın yazdığı bir tabela yok." },
+  }),
+  // Bilerek yanlış: menü istenirken tezgahın altı çekilmiş
+  seed("mola", { type: "shot", key: "menu" }, "0x91bd…7c34", 0, "counter", {
+    verdict: { constraint: 52, place: 74, truth: 83, score: 71, reason: "Karede menü değil, tezgahın altındaki priz görünüyor." },
+  }),
 ];
 
 /** Örnek mekanların kurgu indirimleri */
@@ -150,8 +170,14 @@ export function replay(rows: Stored[], me: string | null): Pick<GameState, "venu
   return { venues, scores, submissions };
 }
 
+/** Eski kayıtlar da bugünkü görev adıyla görünür. */
+function titleOf({ target: t, venueId }: Pick<Stored, "target" | "venueId">): string {
+  const scene = t.type === "outlet" ? VENUES.find((v) => v.id === venueId)?.outlets.find((o) => o.n === t.n)?.scene : undefined;
+  return taskTitle(t, scene);
+}
+
 export function toView({ player, ...s }: Stored, me: string | null): Submission {
-  return { ...s, by: player === me ? "Sen" : nameOf(player), mine: player === me };
+  return { ...s, title: titleOf(s), by: player === me ? "Sen" : nameOf(player), mine: player === me, sample: player.includes("…") };
 }
 
 export type Accounts = {
@@ -169,7 +195,7 @@ export function accountsOf(rows: Stored[], users: string[], me: string): Account
   });
   return {
     users: users.map((wallet) => ({ wallet, name: nameOf(wallet), me: wallet === me, ...summary(approved.filter((s) => s.player === wallet)) })),
-    payments: approved.flatMap((s) => (s.paidTx ? [{ id: s.id, to: nameOf(s.player), title: s.title, venue: s.venueName, reward: s.reward, tx: s.paidTx }] : [])).reverse().slice(0, 20),
+    payments: approved.flatMap((s) => (s.paidTx ? [{ id: s.id, to: nameOf(s.player), title: titleOf(s), venue: s.venueName, reward: s.reward, tx: s.paidTx }] : [])).reverse().slice(0, 20),
     businesses: replay(rows, me).venues.map(({ id, name, category }) => ({ id, name, category, ...summary(approved.filter((s) => s.venueId === id)) })),
   };
 }

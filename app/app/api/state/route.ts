@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { bankState, retryPayouts } from "@/lib/bank";
 import { busyKeys, listCoupons, listCovers, listOffers, listSubmissions, pointsOf } from "@/lib/db";
 import { type GameState, replay } from "@/lib/game";
-import { canPlay, ensureSession, isWallet, manualApprove, openLogin } from "@/lib/session";
+import { canPlay, canVote, ensureSession, isWallet, manualApprove, openLogin } from "@/lib/session";
 import { demoMode, vlmEnabled } from "@/lib/vlm";
 
 /** Arayüz bunu birkaç saniyede bir okur: herkes aynı mekanları, kanıtları ve puanları görür. */
@@ -24,6 +24,7 @@ export async function GET() {
     coupons,
     points,
     canPlay: canPlay(player),
+    canVote: canVote(player),
     ...bank,
     nonce,
   };

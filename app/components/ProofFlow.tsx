@@ -49,7 +49,7 @@ export function ProofFlow({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [claim, setClaim] = useState<Claim>({});
+  const [claim, setClaim] = useState<Claim>(() => (task.target.type === "trait" && venue.traits[task.target.key] ? { text: venue.traits[task.target.key]!.value } : {}));
   const [shot, setShot] = useState<DemoCase>("real");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [revealed, setRevealed] = useState(0);
@@ -58,6 +58,7 @@ export function ProofFlow({
   const sent = submissions.find((s) => s.id === sentId);
 
   const { target } = task;
+  const wifi = target.type === "wifi";
   const isNewOutlet = target.type === "outlet" && !venue.outlets.some((o) => o.n === target.n);
 
   const cases: [DemoCase, string][] = [
@@ -97,7 +98,7 @@ export function ProofFlow({
       setBusy(false);
     }
     setVerdict(result.verdict);
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 5 && result.verdict.checked !== false; i++) {
       await sleep(550);
       setRevealed(i);
     }
@@ -113,13 +114,13 @@ export function ProofFlow({
   }
 
   return (
-    <div className="mx-auto max-w-[600px] pb-6">
+    <div className="mx-auto max-w-[680px] pb-6">
       <header className="px-5 pb-4 pt-3">
         <button type="button" onClick={onBack} className="-ml-2 inline-flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-soft transition-colors duration-150 hover:bg-raised hover:text-ink">
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
-          {target.type === "venue" ? (sent ? "Mekan ekle" : "Konumu değiştir") : venue.name}
+          {target.type === "venue" ? (sent ? "Mekan ekle" : "Bilgilere dön") : venue.name}
         </button>
-        <h1 className="mt-2 text-2xl font-medium leading-8">{target.type === "venue" ? venue.name : task.title}</h1>
+        <h1 className="mt-2 text-[28px] font-medium leading-9">{target.type === "venue" ? venue.name : task.title}</h1>
         <p className="text-sm leading-5 text-soft">
           <span className="font-medium text-tq-deep">{task.reward} MON</span> ve {task.points} hakimiyet puanı
         </p>
@@ -133,17 +134,18 @@ export function ProofFlow({
               {preview ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element -- yerel blob: önizleme */}
-                  <img src={preview} alt="Seçtiğin fotoğraf" className="block h-52 w-full object-cover" />
+                  <img src={preview} alt="Seçtiğin fotoğraf" className="block h-72 w-full object-cover" />
                   <span className="absolute bottom-3 right-3 rounded-lg bg-white px-3 py-2 text-[13px] font-medium">Değiştir</span>
                 </>
               ) : (
-                <span className="grid h-52 place-content-center justify-items-center gap-2 px-6 text-center">
+                <span className="grid h-72 place-content-center justify-items-center gap-2 px-6 text-center">
                   <Camera size={24} strokeWidth={1.5} className="text-tq-deep" aria-hidden />
                   <span className="text-[15px] font-medium text-tq-deep">Fotoğrafı mekanda çek</span>
                   <span className="text-[13px] leading-5 text-soft">{task.brief}</span>
                 </span>
               )}
             </label>
+            {preview && <p className="mt-2 text-[13px] leading-5 text-soft">{task.brief}</p>}
             {error && <p role="alert" className="mt-2 text-[13px] text-bad">{error}</p>}
           </div>
 
@@ -169,7 +171,7 @@ export function ProofFlow({
             </Field>
           )}
 
-          {demo && <fieldset className="rounded-xl bg-raised p-3">
+          {demo && !wifi && <fieldset className="rounded-xl bg-raised p-3">
             <legend className="sr-only">Demo senaryosu</legend>
             <p className="text-[13px] leading-5 text-soft">Demo: sunucuda yapay zeka anahtarı yok, sonucu buradan seç</p>
             <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-surface p-1">
@@ -187,17 +189,18 @@ export function ProofFlow({
           <p className="text-center text-xs text-soft">
             {problem ? null : address ? <>Ödül bu cüzdana gidecek: <span className="font-mono">{address.slice(0, 6)}…{address.slice(-4)}</span></> : "Ödülü alabilmek için önce Hesaplar’dan cüzdanını ekle"}
           </p>
-          <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || !!problem || busy}>{busy ? (live ? "Yapay zeka inceliyor…" : "Gönderiliyor…") : "İncelemeye gönder"}</Button>
+          <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || !!problem || busy}>{busy ? (live && !wifi ? "Yapay zeka inceliyor…" : "Gönderiliyor…") : wifi ? "Onaya gönder" : "İncelemeye gönder"}</Button>
           {problem && !busy && <p role="alert" className="text-center text-[13px] leading-5 text-bad">{problem}</p>}
           {live !== null && !canPlay && !problem && <p role="alert" className="text-center text-[13px] text-bad">Göndermek için önce cüzdanını bağla ve doğrula</p>}
-          {live === false && !demo && <p className="text-center text-[13px] leading-5 text-soft">Yapay zeka şu an kapalı, fotoğrafını iki kişi onaylarsa ödül açılır</p>}
-          {busy && live && <p role="status" className="text-center text-[13px] text-soft">Bu yarım dakika sürebilir, sayfayı kapatma</p>}
-          {live && canPlay && !busy && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
+          {wifi && <p className="text-center text-[13px] leading-5 text-soft">Yapay zeka incelemez. İki farklı kullanıcı onaylayınca ödülün gönderilir</p>}
+          {live === false && !demo && !wifi && <p className="text-center text-[13px] leading-5 text-soft">Yapay zeka şu an kapalı, fotoğrafını iki kişi onaylarsa ödül açılır</p>}
+          {busy && live && !wifi && <p role="status" className="text-center text-[13px] text-soft">Bu yarım dakika sürebilir, sayfayı kapatma</p>}
+          {live && canPlay && !busy && !wifi && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
         </form>
       ) : (
         <div className="rise space-y-5 px-5">
           {/* eslint-disable-next-line @next/next/no-img-element -- yerel blob: önizleme */}
-          <img src={preview!} alt="Gönderdiğin fotoğraf" className="block h-40 w-full rounded-2xl object-cover" />
+          <img src={preview!} alt="Gönderdiğin fotoğraf" className="block h-64 w-full rounded-2xl object-cover" />
           <div aria-live="polite">
             <ReviewTrail verdict={verdict} revealed={revealed} submission={sent} />
           </div>
@@ -213,7 +216,7 @@ export function ProofFlow({
           {sent && sent.stage === "rejected" && (
             <Button className="w-full" onClick={retry}>Yeni fotoğraf çek</Button>
           )}
-          {sent && onApprove && sent.stage !== "approved" && <ManualApprove onApprove={() => onApprove(sent.id)} />}
+          {sent && onApprove && !wifi && sent.stage !== "approved" && <ManualApprove onApprove={() => onApprove(sent.id)} />}
         </div>
       )}
     </div>

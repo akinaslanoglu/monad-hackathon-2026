@@ -85,7 +85,7 @@ Açmak için `app/.env.local` dosyasına `GEMINI_API_KEY` ve `BRAVE_SEARCH_API_K
 Onaylanan ödülü sunucu, ana hesaptan kullanıcının cüzdanına kendiliğinden gönderir (`app/lib/bank.ts`).
 
 1. `.env.local` dosyasına `ALLOW_GUESTS=1` yazın. **Hesaplar** ekranında kullanıcının cüzdan adresini yapıştırın; MetaMask'a bağlanmak gerekmez.
-2. Ekranda çıkan adrese Monad Testnet'te 30 test MON gönderin. Ana hesap budur ve para gelince ekranda görünmez.
+2. `/isletme` ekranındaki **Ödül kasası** adresine Monad Testnet'te 30 test MON gönderin. Kullanıcı ekranlarında yalnızca bekleyen ödül tutarı görünür.
 3. `AI_APPROVES=1` ise yapay zekanın 85 ve üstü verdiği fotoğraf hemen ödenir, yoksa iki kişi onaylar.
 
 Ana hesabın anahtarı veritabanındadır (`app/data`). Bu klasörü silerseniz içindeki MON'a ulaşılamaz; yalnızca test MON koyun ve dosyayı paylaşmayın. Ana hesap yoksa ödemeyi görev sahibi MetaMask'tan elle yapar.
@@ -93,9 +93,10 @@ Ana hesabın anahtarı veritabanındadır (`app/data`). Bu klasörü silerseniz 
 ### Sunum onayı, kapak ve indirimler
 
 - `MANUAL_APPROVE=1` ise gönderen, reddedilen ya da bekleyen fotoğrafını "Sunum için elle onayla" düğmesiyle onaylar. Kayıtta ve ekranda elle onaylandığı yazar, ödül gerçekten ödenir. Gerçek kullanıcılara açmayın.
-- Kapak görseli mekan ekranındaki "Kapağı değiştir" ile yüklenir; görev fotoğrafları kapağa değil "Fotoğraflar" bölümüne gider.
-- Onaylanan fotoğrafların puanı her mekanın indiriminde geçer. Müşteri "Kod al" der, işletme kodu kasada bir kez kullanır.
-- İşletme girişi henüz yoktur: kapak ve indirim düzenleme yalnızca `ALLOW_GUESTS=1` iken, herkese açıktır.
+- Kapak görseli işletme ekranından yüklenir; görev fotoğrafları kapağa değil "Fotoğraflar" bölümüne gider.
+- Onaylanan fotoğrafların puanı her mekanın indiriminde geçer. Müşteri "Kod al" der, işletme kodu `/isletme` ekranında bir kez kullanır.
+- Wi-Fi bilgisini yapay zeka incelemez ve elle onaylanamaz: iki farklı cüzdan onaylayınca ödül çıkar.
+- İşletme ekranı `/isletme` adresindedir, kullanıcı ekranlarında görünmez. Girişi henüz yoktur: yalnızca `ALLOW_GUESTS=1` iken, herkese açıktır.
 
 Tablolar: `covers`, `offers`, `coupons`, `users` (kullanıcılar), `submissions` (fotoğraflar ve eklenen işletmeler), `votes`, `payouts` (imzalanan ödemeler), `bank` (ana hesap).
 

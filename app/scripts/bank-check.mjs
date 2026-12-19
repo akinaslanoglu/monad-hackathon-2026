@@ -75,10 +75,16 @@ function phone() {
     openBank: () => api("/api/accounts", { method: "POST" }),
     paid: (id) => until(async () => (await state()).submissions.find((s) => s.id === id)?.paidTx),
     addWallet: (address) => api("/api/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address }) }),
-    async add(name, wallet, demo = "real") {
+    wifi(venueId, wallet) {
+      const form = new FormData();
+      form.set("photo", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), "wifi"]), "a.jpg");
+      for (const [k, v] of Object.entries({ task: `${venueId}:wifi:`, ssid: "Ag", pass: "sifre", demo: "real", wallet })) form.set(k, v);
+      return api("/api/submissions", { method: "POST", body: form });
+    },
+    async add(name, wallet, demo = "real", more = {}) {
       const form = new FormData();
       form.set("photo", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), name]), "a.jpg");
-      for (const [k, v] of Object.entries({ name, category: "cafe", lat: 38.7, lng: 35.4, demo, wallet })) form.set(k, String(v));
+      for (const [k, v] of Object.entries({ name, category: "cafe", lat: 38.7, lng: 35.4, demo, wallet, ...more })) form.set(k, String(v));
       const sent = await api("/api/submissions", { method: "POST", body: form });
       assert.equal(sent.stage, demo === "real" ? "approved" : "rejected");
       return sent.id;
@@ -171,6 +177,42 @@ test("ana banka", { timeout: 110_000 }, async (t) => {
     assert.equal((await ali.state()).coupons[0].used, true);
   });
 
+  await t.test("ekleyenin yazdıkları kanıt bekler, bozuk saat alınmaz", async () => {
+    await ali.add("Detay", user.address, "real", { hours: "09.00 – 18.30", about: "Sessiz", noise: "Sakin", seats: "24 kişilik", outlet1: "Pencere", outlet2: "Kolon" });
+    const v = (await ali.state()).venues.find((x) => x.name === "Detay");
+    assert.deepEqual([v.hours, v.about, v.traits.noise, v.traits.laptop], ["09.00 – 18.30", "Sessiz", { value: "Sakin", proof: null }, null]);
+    assert.deepEqual(v.outlets, [{ n: 1, spot: "Pencere", proof: null }, { n: 2, spot: "Kolon", proof: null }]);
+    await ali.add("Bozuk", user.address, "real", { hours: "dokuz" });
+    assert.equal((await ali.state()).venues.find((x) => x.name === "Bozuk").hours, "");
+  });
+
+  await t.test("Wi-Fi yapay zekaya gitmez: elle onaylanmaz, iki ayrı cüzdan onaylayınca ödenir", async () => {
+    const before = total();
+    const sent = await ali.wifi("yokus", user.address);
+    assert.deepEqual([sent.stage, sent.verdict.byPeople], ["peers", true]);
+    const path = `/api/submissions/${sent.id}`;
+    assert.ok((await ali.post(`${path}/approve`)).error, "elle onaylanamaz");
+    assert.ok((await ali.post(`${path}/votes`, { yes: true })).error, "gönderen oy veremez");
+    assert.ok((await guest.post(`${path}/votes`, { yes: true })).error, "cüzdansız oy verilmez");
+    const voters = [phone(), phone()];
+    for (const v of voters) {
+      await v.state();
+      await v.addWallet(privateKeyToAccount(generatePrivateKey()).address);
+    }
+    assert.equal((await voters[0].post(`${path}/votes`, { yes: true })).stage, "peers");
+    assert.ok((await voters[0].post(`${path}/votes`, { yes: true })).error, "aynı kişi iki kez onaylayamaz");
+    assert.equal((await voters[1].post(`${path}/votes`, { yes: true })).stage, "approved");
+    await ali.paid(sent.id);
+    assert.ok(total() >= before + parseEther("0.1"));
+    assert.equal((await ali.state()).venues.find((v) => v.id === "yokus").wifi.proof, "peers");
+
+    const samples = (await voters[0].state()).submissions.filter((s) => s.sample);
+    assert.equal(samples.length, 8);
+    const sample = samples.find((s) => s.target.type === "wifi");
+    assert.equal((await voters[0].post(`/api/submissions/${sample.id}/votes`, { yes: true })).stage, "approved", "bir oyu hazır örnek");
+    assert.equal((await ali.state()).venues.find((v) => v.id === sample.venueId).wifi.pass, "erciyes-3917");
+  });
+
   await t.test("kapak görev fotoğrafından ayrıdır", async () => {
     const before = (await ali.state()).venues.find((v) => v.name === "A");
     assert.equal((await ali.state()).covers[before.id], undefined, "görev fotoğrafı kapak olmaz");
@@ -182,6 +224,8 @@ test("ana banka", { timeout: 110_000 }, async (t) => {
   });
 
   await t.test("sunucu ödeme sırasında kapanırsa ikinci kez ödemez", async () => {
+    await until(async () => (await ali.state()).submissions.every((s) => s.stage !== "approved" || s.paidTx));
+    const paidBefore = total();
     chain.mining = false;
     const before = chain.seen.length;
     const id = await ali.add("Yarım", user.address);
@@ -191,6 +235,6 @@ test("ana banka", { timeout: 110_000 }, async (t) => {
     stop = await start();
     await ali.paid(id);
     assert.equal(new Set(chain.seen.slice(before)).size, 1, "aynı imzalı işlem yeniden yayınlanır");
-    assert.equal(total(), parseEther("0.3"));
+    assert.equal(total() - paidBefore, parseEther("0.05"));
   });
 });

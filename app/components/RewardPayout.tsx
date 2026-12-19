@@ -33,7 +33,7 @@ function BankPayout({ submission: s, empty, verified }: { submission: Submission
   return (
     <div className="space-y-2 rounded-xl border border-line p-3">
       <p role="status" className="text-sm font-medium leading-5 text-tq-deep">
-        {s.paidTx ? `${s.reward} MON hesabına geçti` : !ready ? "Ödülünü almak için cüzdanını doğrula" : empty ? "Ödülün sırada, kısa süre sonra gelecek" : `${s.reward} MON hesabına gönderiliyor…`}
+        {s.paidTx ? `${s.reward} MON hesabına geçti` : !ready ? "Ödülünü almak için cüzdanını doğrula" : empty ? `${s.reward} MON onaylandı, ödenmeyi bekliyor` : `${s.reward} MON hesabına gönderiliyor…`}
       </p>
       <p className="flex justify-between gap-3 text-[13px] leading-5 text-soft">
         <span>Bakiye <span className="font-mono">{short(s.wallet)}</span></span>

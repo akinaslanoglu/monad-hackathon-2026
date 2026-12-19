@@ -14,6 +14,8 @@ export type Verdict = {
   located?: boolean;
   /** false: yapay zeka kapalıydı, fotoğrafa bakılmadı; puanlar anlamsızdır */
   checked?: boolean;
+  /** Bu bilgiyi yapay zeka hiç incelemez, kararı her zaman iki kullanıcı verir */
+  byPeople?: boolean;
   /** Yapay zekanın kısa gerekçesi */
   reason?: string;
 };
@@ -53,7 +55,8 @@ export type DeviceLocation = Point & { /** metre */ accuracy: number };
 /** Cihaz mekana en fazla bu kadar uzak olabilir (metre); GPS hatası ayrıca eklenir. */
 export const NEAR_M = 150;
 
-function distance(a: Point, b: Point): number {
+/** Metre */
+export function distance(a: Point, b: Point): number {
   const r = Math.PI / 180;
   const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
@@ -80,6 +83,9 @@ export function toVerdict(raw: VlmResult, venue: Point, device: DeviceLocation |
 
 /** Anahtar yokken: puan uydurulmaz, kararı iki kişi verir. */
 export const UNCHECKED: Verdict = { constraint: 0, place: 0, truth: 0, webRefs: 0, score: 0, checked: false };
+
+/** Wi-Fi şifresi fotoğrafa bakarak doğrulanamaz: orada bağlanan iki kullanıcı onaylar. */
+export const BY_PEOPLE: Verdict = { ...UNCHECKED, byPeople: true };
 
 export type DemoCase = "real" | "unknown" | "elsewhere" | "screen";
 

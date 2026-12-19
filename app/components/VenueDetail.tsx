@@ -1,11 +1,9 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { Camera, Check, Copy, ImagePlus, Plus, Wifi, X } from "lucide-react";
+import { Camera, Check, Copy, Plus, Wifi, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { CATEGORIES } from "@/lib/categories";
-import { shrink } from "@/lib/photo";
-import { call, useGame, useRefreshGame } from "@/lib/store";
+import { useGame } from "@/lib/store";
 import { type Proof, type SceneKind, type ShotKey, type Target, type Task, TRAIT_LABEL, type TraitKey, type Venue, targetKey } from "@/lib/venues";
 import { FloorPlan } from "./FloorPlan";
 import { Offers } from "./Offers";
@@ -18,7 +16,9 @@ type Picture = { title: string; photo?: string; scene?: SceneKind; proof: Proof 
 const SHOTS: Record<ShotKey, { title: string; scene: SceneKind }> = {
   entrance: { title: "Giriş ve tabela", scene: "facade" },
   menu: { title: "Menü", scene: "menu" },
-  workspace: { title: "Çalışma alanı", scene: "tables" },
+  workspace: { title: "Masalar", scene: "tables" },
+  order: { title: "Yenilip içilenler", scene: "tables" },
+  corner: { title: "Sevilen köşe", scene: "window" },
 };
 
 /** Haritadaki simgeye basınca ortada açılan mekan ekranı. */
@@ -53,27 +53,27 @@ export function VenueDetail({ venue, tasks, onClose, onProve }: { venue: Venue; 
   return (
     <div className="pb-6">
       <header>
-        <div className="relative h-44 md:h-64">
+        <div className="relative h-48 md:h-72">
           <VenuePhoto photo={cover} scene="facade" name={venue.name} alt={`${venue.name} kapak görseli`} className="block h-full w-full" />
           <button type="button" onClick={onClose} aria-label="Kapat" className="absolute right-4 top-4 grid size-10 place-items-center rounded-xl bg-white text-ink shadow-sm transition-colors duration-150 hover:bg-raised">
             <X size={18} strokeWidth={1.75} aria-hidden />
           </button>
-          {game?.openLogin && <CoverButton venueId={venue.id} />}
         </div>
-        <div className="flex gap-3 px-5 pt-4">
+        <div className="flex gap-4 px-5 pt-5 md:px-8">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-tq text-white">
             <CategoryIcon category={venue.category} size={24} />
           </span>
           <div className="min-w-0">
-            <h1 className="text-2xl font-medium leading-7">{venue.name}</h1>
+            <h1 className="text-[28px] font-medium leading-8">{venue.name}</h1>
             <p className="mt-0.5 text-[13px] leading-5 text-soft">
               {[CATEGORIES[venue.category].label, venue.street, venue.hours, venue.sample && "Örnek"].filter(Boolean).join(" · ")}
             </p>
+            {venue.about && <p className="mt-1 max-w-[640px] break-words text-sm leading-5">{venue.about}</p>}
           </div>
         </div>
       </header>
 
-      <div role="tablist" aria-label="Mekan paneli" className="sticky top-0 z-10 mt-4 grid grid-cols-3 border-b border-line bg-page px-5 md:flex md:gap-8">
+      <div role="tablist" aria-label="Mekan paneli" className="sticky top-0 z-10 mt-4 grid grid-cols-3 border-b border-line bg-page px-5 md:flex md:px-8 md:gap-8">
         {([["info", "Bilgiler"], ["send", "Fotoğraf gönder"], ["offers", "İndirimler"]] as const).map(([id, label]) => (
           <button
             key={id}
@@ -91,7 +91,7 @@ export function VenueDetail({ venue, tasks, onClose, onProve }: { venue: Venue; 
         ))}
       </div>
 
-      <div role="tabpanel" id="venue-panel" aria-labelledby={`tab-${tab}`} className="px-5 pt-5">
+      <div role="tabpanel" id="venue-panel" aria-labelledby={`tab-${tab}`} className="px-5 pb-2 pt-6 md:px-8">
         {tab === "offers" ? (
           <Offers venueId={venue.id} />
         ) : tab === "send" ? (
@@ -114,7 +114,7 @@ export function VenueDetail({ venue, tasks, onClose, onProve }: { venue: Venue; 
 
             <section aria-labelledby="outlets">
               <div className="mb-2 flex items-baseline justify-between">
-                <h2 id="outlets" className="text-[15px] font-medium">Prizlerin yeri</h2>
+                <h2 id="outlets" className="text-lg font-medium">Prizlerin yeri</h2>
                 {venue.outlets.length > 0 && (
                   <span className="text-xs text-soft">{proven} kanıtlı{proven < venue.outlets.length && `, ${venue.outlets.length - proven} bekliyor`}</span>
                 )}
@@ -149,7 +149,7 @@ export function VenueDetail({ venue, tasks, onClose, onProve }: { venue: Venue; 
           </div>
           <div className="space-y-6">
             <section aria-labelledby="inside">
-              <h2 id="inside" className="mb-2 text-[15px] font-medium">Fotoğraflar</h2>
+              <h2 id="inside" className="mb-2 text-lg font-medium">Fotoğraflar</h2>
               <ul className="grid grid-cols-2 gap-3">
                 {(Object.keys(SHOTS) as ShotKey[]).map((key) => {
                   const shot = venue.shots[key];
@@ -165,7 +165,7 @@ export function VenueDetail({ venue, tasks, onClose, onProve }: { venue: Venue; 
             </section>
 
             <section aria-labelledby="traits">
-              <h2 id="traits" className="mb-2 text-[15px] font-medium">Oturmadan önce</h2>
+              <h2 id="traits" className="mb-2 text-lg font-medium">Oturmadan önce</h2>
               <dl className="divide-y divide-line rounded-2xl border border-line bg-surface">
                 {(Object.keys(TRAIT_LABEL) as TraitKey[]).map((key) => {
                   const trait = venue.traits[key];
@@ -214,39 +214,6 @@ export function VenueDetail({ venue, tasks, onClose, onProve }: { venue: Venue; 
           </>
         )}
       </dialog>
-    </div>
-  );
-}
-
-/** Kapak, görev fotoğraflarından ayrı yüklenir. */
-function CoverButton({ venueId }: { venueId: string }) {
-  const refresh = useRefreshGame();
-  const change = useMutation({
-    mutationFn: async (file: File) => {
-      const form = new FormData();
-      form.set("photo", await shrink(file), "kapak.jpg");
-      return call(`/api/venues/${venueId}/cover`, { method: "POST", body: form });
-    },
-    onSettled: refresh,
-  });
-  return (
-    <div className="absolute bottom-4 right-4 flex flex-col items-end gap-2">
-      {change.error && <p role="alert" className="rounded-lg bg-white px-3 py-2 text-[13px] text-bad">{change.error.message}</p>}
-      <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-white px-3 text-sm font-medium shadow-sm transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tq hover:bg-raised">
-        <ImagePlus size={16} strokeWidth={1.75} aria-hidden />
-        {change.isPending ? "Yükleniyor" : "Kapağı değiştir"}
-        <input
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          disabled={change.isPending}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) change.mutate(file);
-          }}
-        />
-      </label>
     </div>
   );
 }

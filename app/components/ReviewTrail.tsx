@@ -47,7 +47,7 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
     <ol>
       <Step n={1} title="Yapay zeka incelemesi" active={verdict.checked !== false}>
         {verdict.checked === false ? (
-          <p className="text-sm leading-5 text-soft">Yapay zeka kapalı olduğu için fotoğraf incelenmedi</p>
+          <p className="text-sm leading-5 text-soft">{verdict.byPeople ? "Wi-Fi bilgisini yapay zeka incelemez" : "Yapay zeka kapalı olduğu için fotoğraf incelenmedi"}</p>
         ) : (
           <>
             <ul>
@@ -87,7 +87,7 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
           <>
             <p className="text-sm leading-5 text-soft">
               {verdict.checked === false
-                ? "Karar kullanıcılarda"
+                ? "İki farklı kullanıcı onaylayınca ödül gönderilir"
                 : verdict.located === false
                   ? "Konumun doğrulanamadı, karar kullanıcılarda"
                   : verdict.webRefs === 0 && verdict.score >= PASS_SCORE

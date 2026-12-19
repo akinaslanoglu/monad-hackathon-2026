@@ -9,7 +9,7 @@ import { type Due, duePayouts, dropPayout, getBank, recordPayment, savePayout } 
 // Ana hesap "Hesaplar" ekranından bir kez açılır ve adresine MON gönderilir. Yoksa ödemeyi görev sahibi MetaMask'tan elle yapar.
 
 const GAS = 21_000n;
-const RETRY_EVERY = 15_000;
+const RETRY_EVERY = 5_000;
 /** Bu süre geçmeden kayıp sayılan ödeme yeniden imzalanmaz */
 const LOST_AFTER = 60_000;
 

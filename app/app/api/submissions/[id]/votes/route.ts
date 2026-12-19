@@ -2,12 +2,12 @@ import { after } from "next/server";
 import { settlePayouts } from "@/lib/bank";
 import { castVote, getSubmission } from "@/lib/db";
 import { toView } from "@/lib/game";
-import { canPlay, fail, random, readSession } from "@/lib/session";
+import { canVote, fail, random, readSession } from "@/lib/session";
 import { demoMode } from "@/lib/vlm";
 
 export async function POST(request: Request, ctx: RouteContext<"/api/submissions/[id]/votes">) {
   const session = await readSession();
-  if (!session || !canPlay(session.player)) return fail(401, "Oy vermek için cüzdanını bağla ve doğrula");
+  if (!session || !canVote(session.player)) return fail(401, "Oy vermek için önce Hesaplar’dan cüzdanını ekle");
   const { player } = session;
   const id = Number((await ctx.params).id);
   const body = await request.json().catch(() => null);

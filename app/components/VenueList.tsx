@@ -4,15 +4,18 @@ import { Laptop, Plug, Search, Wifi } from "lucide-react";
 import { useState } from "react";
 import { CATEGORIES } from "@/lib/categories";
 import type { Task, Venue } from "@/lib/venues";
-import { CategoryIcon, Empty, PanelHeader, inputClass } from "./ui";
+import { useGame } from "@/lib/store";
+import { VenuePhoto } from "./PhotoScene";
+import { Empty, PanelHeader, inputClass } from "./ui";
 
 const FILTERS = [
   { id: "wifi", label: "Wi-Fi", Icon: Wifi, test: (v: Venue) => !!v.wifi?.proof },
   { id: "plug", label: "3+ priz", Icon: Plug, test: (v: Venue) => v.outlets.filter((o) => o.proof).length >= 3 },
-  { id: "laptop", label: "Laptop serbest", Icon: Laptop, test: (v: Venue) => /serbest|sınırı yok/i.test(v.traits.laptop?.value ?? "") },
+  { id: "laptop", label: "Laptop serbest", Icon: Laptop, test: (v: Venue) => !!v.traits.laptop?.proof && /serbest|sınırı yok/i.test(v.traits.laptop.value) },
 ];
 
 export function VenueList({ venues, tasks, onOpen }: { venues: Venue[]; tasks: Task[]; onOpen: (id: string) => void }) {
+  const covers = useGame().data?.covers ?? {};
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<string[]>([]);
   const q = query.trim().toLocaleLowerCase("tr");
@@ -25,7 +28,7 @@ export function VenueList({ venues, tasks, onOpen }: { venues: Venue[]; tasks: T
   return (
     <>
       <PanelHeader title="Mekanlar">Wi-Fi, priz, menü ve masalar, fotoğrafla kanıtlanmış</PanelHeader>
-      <div className="space-y-3 px-5">
+      <div className="space-y-3 px-5 @min-[360px]:px-8">
         <div className="relative">
           <Search size={16} strokeWidth={1.75} className="absolute left-3 top-3 text-faint" aria-hidden />
           <input aria-label="Mekan ara" className={`${inputClass} pl-9`} placeholder="Mekan, tür veya sokak" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -51,29 +54,24 @@ export function VenueList({ venues, tasks, onOpen }: { venues: Venue[]; tasks: T
         </div>
       </div>
 
-      <ul className="mt-4 border-t border-line">
+      <ul className="mt-5 space-y-3 px-5 pb-8 @min-[360px]:px-8">
         {shown.map((v) => {
           const proven = v.outlets.filter((o) => o.proof).length;
           const open = tasks.filter((t) => t.venueId === v.id);
           const total = open.reduce((sum, t) => sum + Number(t.reward), 0);
           return (
-            <li key={v.id} className="border-b border-line">
-              <button type="button" onClick={() => onOpen(v.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-raised">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-tq text-white">
-                  <CategoryIcon category={v.category} size={22} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium leading-5">{v.name}</span>
-                  <span className="block truncate text-[13px] leading-5 text-soft">
-                    {CATEGORIES[v.category].label} · {proven ? `${proven} priz` : "Priz bilinmiyor"} · {v.wifi?.proof ? "Wi-Fi var" : "Wi-Fi bilinmiyor"}
+            <li key={v.id}>
+              <button type="button" onClick={() => onOpen(v.id)} className="flex w-full gap-4 rounded-2xl border border-line bg-surface p-3 text-left transition-colors duration-150 hover:bg-raised">
+                <VenuePhoto photo={covers[v.id]} scene="facade" name={v.name} alt="" className="block h-24 w-20 shrink-0 rounded-xl @min-[360px]:w-28 @min-[440px]:w-36" />
+                <span className="flex min-w-0 flex-1 flex-col py-1">
+                  <span className="block truncate text-[17px] font-medium leading-6">{v.name}</span>
+                  <span className="block truncate text-sm leading-5 text-soft">{CATEGORIES[v.category].label}{v.street && ` · ${v.street}`}</span>
+                  <span className="mt-auto flex flex-wrap items-center gap-x-4 text-[13px] leading-5 text-soft">
+                    <span className={`inline-flex items-center gap-1 ${v.wifi?.proof ? "text-tq-deep" : ""}`}><Wifi size={16} strokeWidth={1.75} aria-hidden />{v.wifi?.proof ? "Var" : "Bilinmiyor"}</span>
+                    <span className={`inline-flex items-center gap-1 tabular-nums ${proven ? "text-tq-deep" : ""}`}><Plug size={16} strokeWidth={1.75} aria-hidden />{proven || "Bilinmiyor"}</span>
+                    {open.length > 0 && <span className="ml-auto font-medium tabular-nums text-tq-deep">{total.toFixed(2)} MON</span>}
                   </span>
                 </span>
-                {open.length > 0 && (
-                  <span className="shrink-0 text-right text-xs leading-4 text-soft">
-                    <span className="block text-[13px] font-medium tabular-nums text-tq-deep">{total.toFixed(2)} MON</span>
-                    {open.length} görev
-                  </span>
-                )}
               </button>
             </li>
           );

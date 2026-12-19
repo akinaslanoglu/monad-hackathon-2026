@@ -7,8 +7,8 @@ import { busyKeys, finish, getSubmission, listSubmissions, release, reserve } fr
 import { type Claim, replay, tasksOf, toView } from "@/lib/game";
 import { MAX_IMAGE_BYTES, imageTypeOf } from "@/lib/image";
 import { canPlay, fail, isWallet, random, readSession } from "@/lib/session";
-import { type Target, type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
-import { type DemoCase, type DeviceLocation, UNCHECKED, type Verdict, decide, inspectDemo, toVerdict } from "@/lib/verify";
+import { MAX_OUTLETS, type Target, type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
+import { type DemoCase, BY_PEOPLE, type DeviceLocation, UNCHECKED, type Verdict, decide, inspectDemo, toVerdict } from "@/lib/verify";
 import { type Subject, demoMode, judgePhoto, vlmEnabled } from "@/lib/vlm";
 
 export const maxDuration = 180;
@@ -55,7 +55,14 @@ async function findTask({ text, num }: ReturnType<typeof reader>, player: string
   const name = text("name", 80);
   const category = text("category", 40);
   if (!name || lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180 || !Object.hasOwn(CATEGORIES, category)) return null;
-  const venue = { ...newVenue({ name, street: text("street", 120), category: category as Category, lat, lng }), id: `v${random(8)}` };
+  const hours = text("hours", 20);
+  const draft = {
+    name, street: text("street", 120), category: category as Category, lat, lng, about: text("about", 160),
+    hours: /^\d\d\.\d\d – \d\d\.\d\d$/.test(hours) ? hours : "",
+    traits: { noise: text("noise", 40), laptop: text("laptop", 40), seats: text("seats", 40) },
+    outlets: Array.from({ length: MAX_OUTLETS }, (_, i) => text(`outlet${i + 1}`, 60)).filter(Boolean),
+  };
+  const venue = { ...newVenue(draft), id: `v${random(8)}` };
   return { venue, task: venueTask(venue), isNew: true };
 }
 
@@ -97,7 +104,9 @@ export async function POST(request: Request) {
 
   try {
     let verdict: Verdict;
-    if (vlmEnabled()) {
+    if (target.type === "wifi") {
+      verdict = BY_PEOPLE;
+    } else if (vlmEnabled()) {
       const lat = input.num("deviceLat");
       const lng = input.num("deviceLng");
       const device: DeviceLocation | null = lat === null || lng === null ? null : { lat, lng, accuracy: input.num("accuracy") ?? 0 };

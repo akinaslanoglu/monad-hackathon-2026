@@ -58,16 +58,19 @@ async function open(): Promise<Client> {
   const client = createClient({ url: URL, authToken: process.env.DATABASE_AUTH_TOKEN });
   await client.batch(SCHEMA, "write");
   await client.batch(
-    SEED_SUBMISSIONS.flatMap((s, i) => [
-      {
+    SEED_SUBMISSIONS.flatMap((s, i) => {
+      // İlk iki örnekten sonra gelenler eksi numara alır: kullanıcıların gönderimleriyle çakışmaz.
+      const id = i < 2 ? i + 1 : 1 - i;
+      return [{
         sql: "INSERT OR IGNORE INTO submissions (id, task_key, player, stage, data, created_at) VALUES (?, ?, ?, 'peers', ?, 0)",
-        args: [i + 1, targetKey(s.data.venueId, s.data.target), s.player, JSON.stringify(s.data)],
+        args: [id, targetKey(s.data.venueId, s.data.target), s.player, JSON.stringify(s.data)],
       },
+      // Görev doluysa örnek yazılmaz, oyu da yazılmaz.
       ...Array.from({ length: s.yes }, (_, n) => ({
-        sql: "INSERT OR IGNORE INTO votes (submission_id, voter, yes) VALUES (?, ?, 1)",
-        args: [i + 1, `seed:${n}`],
-      })),
-    ]),
+        sql: "INSERT OR IGNORE INTO votes (submission_id, voter, yes) SELECT id, ?, 1 FROM submissions WHERE id = ?",
+        args: [`seed:${n}`, id],
+      }))];
+    }),
     "write",
   );
   await client.batch(
@@ -223,7 +226,7 @@ export async function castVote(id: number, voter: string, yes: boolean): Promise
 export async function approveByHand(id: number, player: string): Promise<boolean> {
   const r = await (await db()).execute({
     sql: `UPDATE OR IGNORE submissions SET stage = 'approved', data = json_set(data, '$.manual', json('true'))
-      WHERE id = ? AND player = ? AND stage IN ('peers', 'rejected')`,
+      WHERE id = ? AND player = ? AND stage IN ('peers', 'rejected') AND json_extract(data, '$.target.type') <> 'wifi'`,
     args: [id, player],
   });
   return r.rowsAffected > 0;

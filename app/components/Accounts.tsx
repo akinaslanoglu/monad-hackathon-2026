@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { formatEther, isAddress, parseEther } from "viem";
 import { useBalance, useDisconnect } from "wagmi";
 import { activeChain, explorer } from "@/lib/config";
@@ -32,7 +32,7 @@ function AddWallet() {
     onSettled: refresh,
   });
   return (
-    <form className="mx-5 rounded-2xl border border-line bg-surface p-4" onSubmit={(e: FormEvent) => { e.preventDefault(); add.mutate(); }}>
+    <form className="rounded-2xl border border-line bg-surface p-5" onSubmit={(e: FormEvent) => { e.preventDefault(); add.mutate(); }}>
       <Field label="Ödüllerin geleceği cüzdan adresi">
         <input className={`${inputClass} font-mono`} placeholder="0x…" autoComplete="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} />
       </Field>
@@ -43,16 +43,17 @@ function AddWallet() {
   );
 }
 
-function MyBalance({ wallet }: { wallet: `0x${string}` }) {
+function MyBalance({ wallet, waiting }: { wallet: `0x${string}`; /** Onaylanmış ama henüz ödenmemiş */ waiting: bigint }) {
   const refresh = useRefreshGame();
   const { mutate: disconnect } = useDisconnect();
   const balance = useMon(wallet);
   const leave = useMutation({ mutationFn: () => call("/api/session", { method: "DELETE" }), onSuccess: () => disconnect(), onSettled: refresh });
   return (
-    <section className="mx-5 rounded-2xl bg-tq-deep p-4 text-white">
-      <h2 className="text-[13px] leading-5 text-white/85">Bakiyen</h2>
-      <p className="mt-1 text-[32px] font-medium leading-10 tabular-nums">{mon(balance)} MON</p>
-      <p className="flex items-center justify-between gap-3 text-[13px] leading-5 text-white/85">
+    <section className="rounded-2xl bg-tq-deep p-6 text-white">
+      <h2 className="text-sm leading-5 text-white/85">Bakiyen</h2>
+      <p className="mt-1 text-[48px] font-medium leading-[56px] tabular-nums">{mon(balance)} MON</p>
+      {waiting > 0n && <p role="status" className="text-sm font-medium leading-5 tabular-nums">{mon(waiting)} MON onaylandı, ödenmeyi bekliyor</p>}
+      <p className="mt-4 flex items-center justify-between gap-3 text-sm leading-5 text-white/85">
         <span className="font-mono">{short(wallet)}</span>
         <button type="button" className="underline focus-visible:outline-white" disabled={leave.isPending} onClick={() => leave.mutate()}>Hesabı değiştir</button>
       </p>
@@ -60,103 +61,95 @@ function MyBalance({ wallet }: { wallet: `0x${string}` }) {
   );
 }
 
-function OpenBank() {
-  const refresh = useRefreshGame();
-  const open = useMutation({ mutationFn: () => call("/api/accounts", post()), onSettled: refresh });
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="px-5 pt-3">
-      <Button kind="quiet" className="w-full" disabled={open.isPending} onClick={() => open.mutate()}>Ödül ödemelerini aç</Button>
-      {open.error && <p role="alert" className="mt-2 text-[13px] text-bad">{messageOf(open.error)}</p>}
-    </div>
-  );
-}
-
-/** Yalnızca ödül parası yokken görünür. */
-function Funding({ bank, empty }: { bank: `0x${string}`; empty: boolean }) {
-  const balance = useMon(bank);
-  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
-  if (balance === undefined || (balance >= parseEther("1") && !empty)) return null;
-  return (
-    <section className="mx-5 mt-3 rounded-2xl border border-line bg-surface p-4">
-      <h2 className="text-[15px] font-medium leading-5">Ödül parasını yükle</h2>
-      <p className="mt-1 text-[13px] leading-5 text-soft">MetaMask’ta Monad Testnet’i seç ve bu adrese 30 test MON gönder. Gelince bu kutu kaybolur.</p>
-      <p className="mt-3 break-all font-mono text-[13px] leading-5">{bank}</p>
-      <Button kind="quiet" className="mt-3 w-full" onClick={() => navigator.clipboard.writeText(bank).then(() => setCopied("yes"), () => setCopied("no"))}>
-        <span aria-live="polite">{copied === "yes" ? "Kopyalandı" : copied === "no" ? "Kopyalanamadı, adresi seçip kopyala" : "Adresi kopyala"}</span>
-      </Button>
+    <section>
+      <h2 className="mb-3 text-lg font-medium">{title}</h2>
+      {children}
     </section>
   );
 }
 
-const Heading = ({ children }: { children: string }) => <h2 className="px-5 pb-2 pt-6 text-[15px] font-medium">{children}</h2>;
+const list = "divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface";
+const row = "flex w-full items-center justify-between gap-4 px-5 py-4 text-left";
 
 export function AccountsBoard({ onOpen }: { onOpen: (venueId: string) => void }) {
   const game = useGame().data;
   const { data, error } = useQuery({ queryKey: ["game", "accounts"], queryFn: () => call<Accounts>("/api/accounts"), refetchInterval: 3000, enabled: !!game });
 
+  const waiting = (game?.submissions ?? [])
+    .filter((s) => s.mine && s.stage === "approved" && !s.paidTx && s.wallet?.toLowerCase() === game?.wallet?.toLowerCase())
+    .reduce((sum, s) => sum + parseEther(s.reward), 0n);
+
   return (
-    <div className="pb-6">
+    <>
       <PanelHeader title="Hesaplar">Fotoğrafın onaylanınca ödülün cüzdanına kendiliğinden gelir</PanelHeader>
-      {game && (game.wallet ? <MyBalance wallet={game.wallet as `0x${string}`} /> : game.openLogin ? <AddWallet /> : <div className="px-5"><Empty>Cüzdanını bağlayıp doğrula</Empty></div>)}
-      {game?.openLogin && (game.bank ? <Funding bank={game.bank} empty={game.bankEmpty} /> : game.wallet && <OpenBank />)}
-      {error && <p role="alert" className="px-5 pt-4 text-[13px] text-bad">{error.message}</p>}
-      {data && (
-        <>
-          <Heading>Kullanıcılar</Heading>
-          {data.users.length === 0 ? (
-            <div className="px-5"><Empty>Cüzdanını ekleyen herkes burada görünür</Empty></div>
-          ) : (
-            <ul className="border-t border-line">
-              {data.users.map((u) => (
-                <li key={u.wallet} className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium leading-5">{u.name}{u.me && " (sen)"}</span>
-                    <span className="block text-[13px] leading-5 text-soft">{u.approved} fotoğrafı onaylandı</span>
-                  </span>
-                  <span className="shrink-0 text-sm font-medium tabular-nums text-tq-deep">{u.paid} MON kazandı</span>
-                </li>
-              ))}
-            </ul>
+      <div className="grid items-start gap-8 px-5 pb-8 md:px-8 lg:grid-cols-2">
+        <div className="space-y-8">
+          {game && (game.wallet ? <MyBalance wallet={game.wallet as `0x${string}`} waiting={waiting} /> : game.openLogin ? <AddWallet /> : <Empty>Cüzdanını bağlayıp doğrula</Empty>)}
+          {error && <p role="alert" className="text-sm text-bad">{error.message}</p>}
+          {data && (
+            <Section title="Son ödemeler">
+              {data.payments.length === 0 ? (
+                <Empty>Cüzdanlara giden ödüller burada görünecek</Empty>
+              ) : (
+                <ul className={list}>
+                  {data.payments.map((p) => (
+                    <li key={p.id}>
+                      <a href={explorer("tx", p.tx)} target="_blank" rel="noreferrer" className={`${row} transition-colors duration-150 hover:bg-raised`}>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[15px] font-medium leading-6">{p.to}</span>
+                          <span className="block truncate text-sm leading-5 text-soft">{p.venue} · {p.title}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2 text-[15px] font-medium tabular-nums text-tq-deep">
+                          {p.reward} MON <ExternalLink size={16} strokeWidth={1.75} className="text-faint" aria-hidden />
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
           )}
-
-          <Heading>Son ödemeler</Heading>
-          {data.payments.length === 0 ? (
-            <div className="px-5"><Empty>Onaylanan ilk ödül burada görünecek</Empty></div>
-          ) : (
-            <ul className="border-t border-line">
-              {data.payments.map((p) => (
-                <li key={p.id} className="border-b border-line">
-                  <a href={explorer("tx", p.tx)} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 px-5 py-3 transition-colors duration-150 hover:bg-raised">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium leading-5">{p.to}</span>
-                      <span className="block truncate text-[13px] leading-5 text-soft">{p.venue} · {p.title}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2 text-sm font-medium tabular-nums text-tq-deep">
-                      {p.reward} MON <ExternalLink size={14} strokeWidth={1.75} className="text-faint" aria-hidden />
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <Heading>İşletmeler</Heading>
-          <ul className="border-t border-line">
-            {data.businesses.map((b) => (
-              <li key={b.id} className="border-b border-line">
-                <button type="button" onClick={() => onOpen(b.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors duration-150 hover:bg-raised">
-                  <span className="shrink-0 text-tq"><CategoryIcon category={b.category} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium leading-5">{b.name}</span>
-                    <span className="block text-[13px] leading-5 text-soft">{b.approved} onaylı fotoğraf</span>
-                  </span>
-                  <span className="shrink-0 text-sm tabular-nums">{b.paid} MON</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
+        </div>
+        {data && (
+          <div className="space-y-8">
+            <Section title="Kullanıcılar">
+              {data.users.length === 0 ? (
+                <Empty>Cüzdanını ekleyen herkes burada görünür</Empty>
+              ) : (
+                <ul className={list}>
+                  {data.users.map((u) => (
+                    <li key={u.wallet} className={row}>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15px] font-medium leading-6">{u.name}{u.me && " (sen)"}</span>
+                        <span className="block text-sm leading-5 text-soft">{u.approved} fotoğrafı onaylandı</span>
+                      </span>
+                      <span className="shrink-0 text-[15px] font-medium tabular-nums text-tq-deep">{u.paid} MON kazandı</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+            <Section title="İşletmeler">
+              <ul className={list}>
+                {data.businesses.map((b) => (
+                  <li key={b.id}>
+                    <button type="button" onClick={() => onOpen(b.id)} className={`${row} transition-colors duration-150 hover:bg-raised`}>
+                      <span className="shrink-0 text-tq"><CategoryIcon category={b.category} size={20} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-medium leading-6">{b.name}</span>
+                        <span className="block text-sm leading-5 text-soft">{b.approved} onaylı fotoğraf</span>
+                      </span>
+                      <span className="shrink-0 text-[15px] tabular-nums">{b.paid} MON</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

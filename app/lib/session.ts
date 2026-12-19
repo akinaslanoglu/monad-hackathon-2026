@@ -26,6 +26,9 @@ export const openLogin = () => process.env.ALLOW_GUESTS === "1";
 /** Sunumda gönderen, reddedilen ya da bekleyen fotoğrafını kendisi onaylayabilir. */
 export const manualApprove = () => process.env.MANUAL_APPROVE === "1";
 
+/** İki onay iki ayrı hesaptan gelsin: adres eklemenin serbest olduğu sunucuda misafir oy veremez. */
+export const canVote = (player: string) => canPlay(player) && (isWallet(player) || !openLogin());
+
 export async function readSession(): Promise<Session | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   return token ? findSession(createHash("sha256").update(token).digest("hex")) : null;
