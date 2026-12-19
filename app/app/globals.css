@@ -90,6 +90,10 @@ button:disabled { cursor: default; }
 .far .venue-marker:not(.on):not(:hover):not(:focus-visible) .name { display: none; }
 .venue-marker:hover .name, .venue-marker.on .name { color: var(--color-tq-deep); }
 /* Mekan eklerken haritada seçilen nokta */
+/* Kullanıcının konumu: alışıldık mavi nokta, mekan iğnelerinden ayrışır */
+.me-marker { background: none; border: 0; }
+.me-marker span { display: block; width: 22px; height: 22px; border: 3px solid #fff; border-radius: 50%; background: #1a6fe0; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+
 .picking .leaflet-container { cursor: crosshair; }
 .draft-marker { color: var(--color-tq-deep); filter: drop-shadow(0 2px 2px rgb(6 40 42 / 0.35)); }
 .leaflet-container { background: #aad3df; font-family: var(--font-plex), sans-serif; }

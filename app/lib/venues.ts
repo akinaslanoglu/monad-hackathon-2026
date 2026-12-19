@@ -107,9 +107,9 @@ export const venueTask = (v: Venue): Task => ({
 
 export const VENUES: Venue[] = [
   {
-    id: "kiyi", sample: true, name: "Kıyı Kahve", category: "cafe", street: "Moda Caddesi", hours: "08.00 – 23.00",
-    lat: 40.98395, lng: 29.02555, webRefs: 34, plan: "corner",
-    wifi: { ssid: "KiyiKahve_Misafir", pass: "filtre2026", mbps: 48, proof: "ai" },
+    id: "kiyi", sample: true, name: "Avlu Kahve", category: "cafe", street: "Hunat Hatun Caddesi", hours: "08.00 – 23.00",
+    lat: 38.72235, lng: 35.4916, webRefs: 34, plan: "corner",
+    wifi: { ssid: "AvluKahve_Misafir", pass: "filtre2026", mbps: 48, proof: "ai" },
     traits: {
       noise: { value: "Öğlene kadar sakin", proof: "peers" },
       laptop: { value: "Hafta içi serbest", proof: "ai" },
@@ -124,8 +124,8 @@ export const VENUES: Venue[] = [
     ],
   },
   {
-    id: "defter", sample: true, name: "Defter Kafe", category: "library", street: "Şair Nefi Sokak", hours: "09.00 – 00.00",
-    lat: 40.98655, lng: 29.02775, webRefs: 18, plan: "hall",
+    id: "defter", sample: true, name: "Defter Kafe", category: "library", street: "Tekin Sokak", hours: "09.00 – 00.00",
+    lat: 38.7239, lng: 35.485, webRefs: 18, plan: "hall",
     wifi: { ssid: "Defter-5G", pass: "kareli-defter", mbps: 92, proof: "ai" },
     traits: {
       noise: { value: "Sessiz salon var", proof: "ai" },
@@ -142,8 +142,8 @@ export const VENUES: Venue[] = [
     ],
   },
   {
-    id: "yokus", sample: true, name: "Yokuş Kahve", category: "roastery", street: "Dr. Esat Işık Caddesi", hours: "07.30 – 20.00",
-    lat: 40.98195, lng: 29.0281, webRefs: 0, plan: "long",
+    id: "yokus", sample: true, name: "Yokuş Kahve", category: "roastery", street: "Zenneci Sokak", hours: "07.30 – 20.00",
+    lat: 38.7206, lng: 35.4937, webRefs: 0, plan: "long",
     wifi: null,
     traits: { noise: { value: "Kalabalık ve gürültülü", proof: "peers" }, laptop: null, seats: { value: "12 kişilik", proof: "peers" } },
     shots: { entrance: { proof: "peers" }, menu: null, workspace: null },
@@ -153,16 +153,16 @@ export const VENUES: Venue[] = [
     ],
   },
   {
-    id: "firin", sample: true, name: "Ada Fırın", category: "bakery", street: "Bademaltı Sokak", hours: "07.00 – 21.00",
-    lat: 40.98825, lng: 29.02505, webRefs: 11, plan: "corner",
+    id: "firin", sample: true, name: "Ada Fırın", category: "bakery", street: "Turan Caddesi", hours: "07.00 – 21.00",
+    lat: 38.7186, lng: 35.4895, webRefs: 11, plan: "corner",
     wifi: { ssid: "AdaFirin", pass: "simit1453", mbps: 21, proof: "peers" },
     traits: { noise: { value: "Sabahları yoğun", proof: "ai" }, laptop: { value: "Öğle saatinde yasak", proof: "peers" }, seats: { value: "20 kişilik", proof: "ai" } },
     shots: { entrance: { proof: "ai" }, menu: null, workspace: { proof: "ai" } },
     outlets: [{ n: 1, spot: "Sedirin köşesinde, alçakta", scene: "bench", x: 5, y: 40, proof: "ai" }],
   },
   {
-    id: "mola", sample: true, name: "Mola Çalışma Evi", category: "cowork", street: "Mühürdar Caddesi", hours: "08.00 – 02.00",
-    lat: 40.98775, lng: 29.02245, webRefs: 0, plan: "hall",
+    id: "mola", sample: true, name: "Mola Çalışma Evi", category: "cowork", street: "Atatürk Bulvarı", hours: "08.00 – 02.00",
+    lat: 38.7231, lng: 35.4815, webRefs: 0, plan: "hall",
     wifi: { ssid: "Mola_Uye", pass: "uzunmola88", mbps: 180, proof: "peers" },
     traits: { noise: { value: "Telefon görüşmesi yasak", proof: "peers" }, laptop: { value: "Süre sınırı yok", proof: "peers" }, seats: null },
     shots: { entrance: { proof: "peers" }, menu: null, workspace: { proof: "peers" } },
@@ -176,21 +176,21 @@ export const VENUES: Venue[] = [
     ],
   },
   {
-    id: "rihtim", sample: true, name: "Rıhtım 14", category: "cafe", street: "Rıhtım Caddesi", hours: "09.00 – 22.00",
-    lat: 40.99085, lng: 29.0247, webRefs: 52, plan: "long",
-    wifi: { ssid: "Rihtim14", pass: "vapur-1745", mbps: 35, proof: "ai" },
+    id: "rihtim", sample: true, name: "Otak 14", category: "cafe", street: "Otak Sokak", hours: "09.00 – 22.00",
+    lat: 38.7251, lng: 35.4878, webRefs: 52, plan: "long",
+    wifi: { ssid: "Otak14", pass: "erciyes-3917", mbps: 35, proof: "ai" },
     traits: { noise: { value: "Cadde sesi var", proof: "ai" }, laptop: { value: "Serbest", proof: "ai" }, seats: { value: "26 kişilik", proof: "ai" } },
     shots: { entrance: { proof: "ai" }, menu: { proof: "ai" }, workspace: null },
     outlets: [
       { n: 1, spot: "Tezgahın altında, ortada", scene: "counter", x: 46, y: 34, proof: "ai" },
-      { n: 2, spot: "Vapura bakan pencerede", scene: "window", x: 5, y: 62, proof: "ai" },
+      { n: 2, spot: "Sokağa bakan pencerede", scene: "window", x: 5, y: 62, proof: "ai" },
       { n: 3, spot: "En arkadaki sedirin üstünde", scene: "bench", x: 95, y: 60, proof: "ai" },
     ],
   },
   {
-    id: "sofra", sample: true, name: "Sofra Moda", category: "restaurant", street: "Moda Caddesi", hours: "12.00 – 00.00",
-    lat: 40.98035, lng: 29.0259, webRefs: 27, plan: "corner",
-    wifi: { ssid: "SofraModa", pass: "zeytinyagli", mbps: 30, proof: "ai" },
+    id: "sofra", sample: true, name: "Sofra Hunat", category: "restaurant", street: "Hoca Ahmet Yesevi Bulvarı", hours: "12.00 – 00.00",
+    lat: 38.7218, lng: 35.496, webRefs: 27, plan: "corner",
+    wifi: { ssid: "SofraHunat", pass: "yaprak-sarma", mbps: 30, proof: "ai" },
     traits: { noise: { value: "Akşamları canlı", proof: "ai" }, laptop: { value: "Öğle servisi dışında", proof: "peers" }, seats: { value: "54 kişilik", proof: "ai" } },
     shots: { entrance: { proof: "ai" }, menu: null, workspace: { proof: "ai" } },
     outlets: [

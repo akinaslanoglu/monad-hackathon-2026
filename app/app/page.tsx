@@ -10,7 +10,8 @@ import { Button } from "@/components/ui";
 import { VenueDetail } from "@/components/VenueDetail";
 import { VenueList } from "@/components/VenueList";
 import { WalletButton } from "@/components/WalletButton";
-import type { LatLng } from "@/components/CityMap";
+import type { Focus, LatLng } from "@/components/CityMap";
+import { useMyLocation } from "@/lib/location";
 import { useVibeStore } from "@/lib/store";
 import { type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
 
@@ -38,12 +39,12 @@ export default function Home() {
   const [venueId, setVenueId] = useState<string | null>(null);
   const [task, setTask] = useState<Task | null>(null);
 
-  const [focus, setFocus] = useState<LatLng | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
   const [draft, setDraft] = useState<LatLng | null>(null);
   const [form, setForm] = useState<VenueForm>(EMPTY_FORM);
   /** Eklenmek üzere kanıtı çekilen, henüz listede olmayan mekan */
   const [adding, setAdding] = useState<Venue | null>(null);
-  const [locationError, setLocationError] = useState(false);
+  const { me, failed: locationError, locate: findMe } = useMyLocation();
 
   const venue = adding ?? venues.find((v) => v.id === venueId);
   const counts: Partial<Record<Tab, number>> = {
@@ -69,15 +70,12 @@ export default function Home() {
     if (v) setFocus({ lat: v.lat, lng: v.lng });
   }
   function locate(then?: (p: LatLng) => void) {
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        const here = { lat: p.coords.latitude, lng: p.coords.longitude };
-        setLocationError(false);
-        setFocus(here);
-        then?.(here);
-      },
-      () => setLocationError(true),
-    );
+    findMe((here) => {
+      // Bilgisayarda konum kabaca bulunur: hata payı büyükse çevreyi de göster.
+      const zoom = here.accuracy > 1000 ? 13 : here.accuracy > 150 ? 15 : undefined;
+      setFocus({ lat: here.lat, lng: here.lng, zoom });
+      then?.({ lat: here.lat, lng: here.lng });
+    });
   }
   function prove(t: Task) {
     if (t.venueId !== venueId) flyToVenue(t.venueId);
@@ -182,6 +180,7 @@ export default function Home() {
             scores={scores}
             selectedId={venueId}
             focus={focus}
+            me={me}
             draft={draft}
             onSelect={openVenue}
             onPick={tab === "add" && !adding ? setDraft : undefined}

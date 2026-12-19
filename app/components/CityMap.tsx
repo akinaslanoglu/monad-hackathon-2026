@@ -2,12 +2,18 @@
 
 import L from "leaflet";
 import { useEffect, useMemo } from "react";
-import { MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { Circle, MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import { CATEGORIES } from "@/lib/categories";
+import type { MyLocation } from "@/lib/location";
 import { type Scores, leaderOf } from "@/lib/store";
 import type { Venue } from "@/lib/venues";
 
 export type LatLng = { lat: number; lng: number };
+export type Focus = LatLng & { /** Verilmezse en az 17 */ zoom?: number };
+
+/** Kayseri, Cumhuriyet Meydanı çevresi */
+const CENTER: [number, number] = [38.7221, 35.4885];
+const ME_COLOR = "#1a6fe0";
 
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -31,12 +37,14 @@ const DRAFT_ICON = L.divIcon({
   iconAnchor: [20, 49],
 });
 
-function Follow({ focus }: { focus: LatLng | null }) {
+const ME_ICON = L.divIcon({ className: "me-marker", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
+
+function Follow({ focus }: { focus: Focus | null }) {
   const map = useMap();
   useEffect(() => {
     if (!focus) return;
     const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), 17), { animate, duration: 0.6 });
+    map.flyTo([focus.lat, focus.lng], focus.zoom ?? Math.max(map.getZoom(), 17), { animate, duration: 0.6 });
   }, [focus, map]);
   useEffect(() => {
     // Uzaktan bakınca adlar üst üste biner: yalnızca simgeler kalır, ad üzerine gelince çıkar.
@@ -63,6 +71,7 @@ export default function CityMap({
   scores,
   selectedId,
   focus,
+  me,
   draft,
   onSelect,
   onPick,
@@ -70,7 +79,9 @@ export default function CityMap({
   venues: Venue[];
   scores: Scores;
   selectedId: string | null;
-  focus: LatLng | null;
+  focus: Focus | null;
+  /** Kullanıcının kendi konumu */
+  me: MyLocation | null;
   draft: LatLng | null;
   onSelect: (id: string) => void;
   /** Yalnızca mekan eklerken verilir: haritaya tıklamak konum seçer. */
@@ -82,7 +93,7 @@ export default function CityMap({
   );
   return (
     <div className={`h-full ${onPick ? "picking" : ""}`}>
-      <MapContainer center={[40.9862, 29.0262]} zoom={16} className="h-full w-full" zoomControl={false}>
+      <MapContainer center={CENTER} zoom={16} className="h-full w-full" zoomControl={false}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -91,6 +102,12 @@ export default function CityMap({
         <ZoomControl position="bottomright" zoomInTitle="Yakınlaştır" zoomOutTitle="Uzaklaştır" />
         <Follow focus={focus} />
         {onPick && <Picker onPick={onPick} />}
+        {me && (
+          <>
+            <Circle center={[me.lat, me.lng]} radius={me.accuracy} interactive={false} pathOptions={{ color: ME_COLOR, weight: 1, opacity: 0.5, fillColor: ME_COLOR, fillOpacity: 0.12 }} />
+            <Marker position={[me.lat, me.lng]} icon={ME_ICON} interactive={false} keyboard={false} alt="Senin konumun" zIndexOffset={1500} />
+          </>
+        )}
         {markers.map(({ v, icon }) => (
           <Marker
             key={v.id}

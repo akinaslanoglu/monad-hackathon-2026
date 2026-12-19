@@ -16,7 +16,15 @@ type Result = { title?: string; url?: string; thumbnail?: { src?: string } };
 
 const VIEW: Record<Subject["view"], string> = { inside: "iç mekan", outside: "dış cephe tabela", menu: "menü" };
 
-const inIstanbul = (s: Subject) => s.lat > 40.8 && s.lat < 41.35 && s.lng > 28.4 && s.lng < 29.6;
+/** Aynı adlı başka şehirdeki mekanlar karışmasın diye aramaya eklenir: [güney, kuzey, batı, doğu] */
+const CITIES: Record<string, [number, number, number, number]> = {
+  Kayseri: [38.55, 38.9, 35.2, 35.8],
+  İstanbul: [40.8, 41.35, 28.4, 29.6],
+};
+const cityOf = ({ lat, lng }: Subject) => Object.keys(CITIES).find((c) => {
+  const [s, n, w, e] = CITIES[c];
+  return lat > s && lat < n && lng > w && lng < e;
+});
 
 async function load(r: Result): Promise<Reference | null> {
   try {
@@ -37,7 +45,7 @@ async function load(r: Result): Promise<Reference | null> {
 export async function findReferences(s: Subject): Promise<Reference[]> {
   const key = process.env.BRAVE_SEARCH_API_KEY;
   if (!key) return [];
-  const q = [`"${s.name.replaceAll('"', "")}"`, s.street, inIstanbul(s) ? "İstanbul" : "", VIEW[s.view]].filter(Boolean).join(" ");
+  const q = [`"${s.name.replaceAll('"', "")}"`, s.street, cityOf(s), VIEW[s.view]].filter(Boolean).join(" ");
   const url = `${ENDPOINT}?${new URLSearchParams({ q, count: "20", country: "TR", search_lang: "tr", spellcheck: "false" })}`;
   const res = await fetch(url, { headers: { Accept: "application/json", "X-Subscription-Token": key }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
   if (!res.ok) throw new Error(`Görsel araması ${res.status} döndü`);
