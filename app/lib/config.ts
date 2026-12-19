@@ -1,10 +1,9 @@
-import { http, createConfig } from "wagmi";
+import { createConfig, http } from "wagmi";
 import { hardhat, monadTestnet } from "wagmi/chains";
 import { injected, metaMask } from "wagmi/connectors";
+import { activeChain, monadTransport, useLocal } from "./chain";
 
-// NEXT_PUBLIC_CHAIN=local -> yerel Hardhat düğümü (npx hardhat node), aksi halde Monad testnet.
-const useLocal = process.env.NEXT_PUBLIC_CHAIN === "local";
-export const activeChain = useLocal ? hardhat : monadTestnet;
+export { activeChain };
 
 // MetaMask: bilgisayarda eklentiyi açar; eklenti yoksa telefondaki MetaMask için QR gösterir.
 // injected(): Rabby gibi diğer tarayıcı cüzdanları için yedek.
@@ -28,7 +27,7 @@ export const config = useLocal
   : createConfig({
       chains: [monadTestnet],
       connectors,
-      transports: { [monadTestnet.id]: http() },
+      transports: { [monadTestnet.id]: monadTransport },
       ssr: true,
     });
 

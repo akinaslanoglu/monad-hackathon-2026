@@ -34,7 +34,7 @@ const EMPTY_FORM: VenueForm = { name: "", category: "cafe", street: "" };
 type Tab = (typeof MENU)[number]["id"];
 
 export default function Home() {
-  const { venues, submissions, scores, tasks, live, demo, canPlay, offline, submit, vote, voting, voteError } = useVibeStore();
+  const { venues, submissions, scores, tasks, live, demo, canPlay, offline, submit, paid, vote, voting, voteError } = useVibeStore();
   const [tab, setTab] = useState<Tab>("venues");
   const [venueId, setVenueId] = useState<string | null>(null);
   const [task, setTask] = useState<Task | null>(null);
@@ -156,6 +156,7 @@ export default function Home() {
                   return sent;
                 }}
                 onDemoVote={demoVote}
+                onPaid={paid}
                 onDone={openVenue}
               />
             ) : tab === "add" ? (
@@ -167,7 +168,7 @@ export default function Home() {
             ) : tab === "tasks" ? (
               <TaskBoard tasks={tasks} venues={venues} onProve={prove} />
             ) : tab === "verify" ? (
-              <VerifyBoard submissions={submissions} canPlay={canPlay} voting={voting} error={voteError} onVote={(id, yes) => vote({ id, yes })} onDemoVote={demo ? demoVote : undefined} />
+              <VerifyBoard submissions={submissions} canPlay={canPlay} voting={voting} error={voteError} onVote={(id, yes) => vote({ id, yes })} onDemoVote={demo ? demoVote : undefined} onPaid={paid} />
             ) : (
               <TerritoryBoard scores={scores} venues={venues} submissions={submissions} onOpen={openVenue} />
             )}

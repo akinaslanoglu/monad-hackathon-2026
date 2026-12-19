@@ -5,6 +5,8 @@ import { type FormEvent, useState } from "react";
 import type { Claim, Submission } from "@/lib/store";
 import { type Task, TRAIT_LABEL, type Venue } from "@/lib/venues";
 import type { DemoCase, Verdict } from "@/lib/verify";
+import { useConnection } from "wagmi";
+import { RewardPayout } from "./RewardPayout";
 import { ReviewTrail } from "./ReviewTrail";
 import { Button, Field, inputClass } from "./ui";
 
@@ -20,6 +22,7 @@ export function ProofFlow({
   onBack,
   onSubmit,
   onDemoVote,
+  onPaid,
   onDone,
 }: {
   task: Task;
@@ -30,10 +33,12 @@ export function ProofFlow({
   demo: boolean;
   canPlay: boolean;
   onBack: () => void;
-  onSubmit: (p: { photo: File; claim: Claim; demo: DemoCase }) => Promise<Submission>;
+  onSubmit: (p: { photo: File; claim: Claim; demo: DemoCase; wallet?: string }) => Promise<Submission>;
   onDemoVote: (id: number) => void;
+  onPaid: (id: number, tx: string) => Promise<void>;
   onDone: (venueId: string) => void;
 }) {
+  const { address } = useConnection();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +82,7 @@ export function ProofFlow({
     setBusy(true);
     let result: Submission;
     try {
-      result = await onSubmit({ photo: file, claim, demo: shot });
+      result = await onSubmit({ photo: file, claim, demo: shot, wallet: address });
     } catch (e) {
       setError(e instanceof Error ? e.message : "İnceleme tamamlanamadı, tekrar dene");
       return;
@@ -172,6 +177,9 @@ export function ProofFlow({
             </div>
           </fieldset>}
 
+          <p className="text-center text-xs text-soft">
+            {address ? <>Ödül bu cüzdana gidecek: <span className="font-mono">{address.slice(0, 6)}…{address.slice(-4)}</span></> : "Ödülü alabilmek için önce MetaMask’ı bağla"}
+          </p>
           <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || busy}>{busy ? (live ? "Yapay zeka inceliyor…" : "Gönderiliyor…") : "İncelemeye gönder"}</Button>
           {live !== null && !canPlay && <p role="alert" className="text-center text-[13px] text-bad">Göndermek için önce cüzdanını bağla ve doğrula</p>}
           {live === false && !demo && <p className="text-center text-[13px] leading-5 text-soft">Yapay zeka şu an kapalı, fotoğrafını iki kişi onaylarsa ödül açılır</p>}
@@ -190,8 +198,7 @@ export function ProofFlow({
           {sent?.stage === "approved" && (
             <div>
               {target.type === "venue" && <Button kind="quiet" className="mb-2 w-full" onClick={() => onDone(sent.venueId)}>Mekanı aç</Button>}
-              <Button className="h-11 w-full" disabled>{sent.reward} MON çek</Button>
-              <p className="mt-2 text-center text-xs text-soft">Monad kontratı bağlanınca açılacak</p>
+              <RewardPayout submission={sent} onPaid={(tx) => onPaid(sent.id, tx)} />
             </div>
           )}
           {sent && sent.stage === "rejected" && (

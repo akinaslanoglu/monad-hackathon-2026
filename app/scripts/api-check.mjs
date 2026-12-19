@@ -37,6 +37,7 @@ function phone() {
   return {
     state: async () => (await api("/api/state")).body,
     vote: (id, yes, more) => post(`/api/submissions/${id}/votes`, { yes, ...more }),
+    paid: (id, tx) => post(`/api/submissions/${id}/paid`, { tx }),
     logout: () => api("/api/session", { method: "DELETE" }),
     link: (body) => post("/api/session", body),
     send(fields, seed) {
@@ -94,7 +95,13 @@ test("ortak oyun", { timeout: 120_000 }, async (t) => {
     const added = await ali.send(venue, "d");
     assert.equal(added.body.stage, "approved");
     assert.equal(added.body.reward, "0.05");
-    assert.equal((await ayse.state()).venues[0].name, "Yeni Kafe");
+    assert.equal(added.body.wallet, undefined, "cüzdansız gönderim");
+    assert.equal((await ali.paid(added.body.id, `0x${"1".repeat(64)}`)).status, 409, "cüzdansız kanıt ödenmez");
+    assert.equal((await ali.paid(added.body.id, "0x12")).status, 400);
+    const to = privateKeyToAccount(generatePrivateKey()).address;
+    const owned = await ali.send({ ...venue, name: "Cüzdanlı", wallet: to }, "w");
+    assert.equal(owned.body.wallet, to);
+    assert.ok((await ayse.state()).venues.some((v) => v.name === "Yeni Kafe"));
     assert.equal((await ali.send({ ...venue, category: "constructor" }, "e")).status, 409);
   });
 
@@ -128,7 +135,7 @@ test("ortak oyun", { timeout: 120_000 }, async (t) => {
     await stop();
     stop = await start({ DATABASE_URL, VLM_MODE: "live" });
     const guest = await ayse.state();
-    assert.equal(guest.venues[0].name, "Yeni Kafe");
+    assert.ok(guest.venues.some((v) => v.name === "Yeni Kafe"));
     assert.equal(guest.canPlay, false);
     const open = guest.submissions.find((s) => s.stage === "peers").id;
     assert.equal((await ayse.vote(open, true)).status, 401);

@@ -5,6 +5,7 @@ import { type Scores, type Submission, leaderOf } from "@/lib/store";
 import { type Task, type Venue, targetKey } from "@/lib/venues";
 import { PEERS_NEEDED } from "@/lib/verify";
 import { VenuePhoto } from "./PhotoScene";
+import { RewardPayout } from "./RewardPayout";
 import { ReviewTrail } from "./ReviewTrail";
 import { TaskCard } from "./TaskCard";
 import { Button, Empty, PanelHeader } from "./ui";
@@ -39,6 +40,7 @@ export function VerifyBoard({
   error,
   onVote,
   onDemoVote,
+  onPaid,
 }: {
   submissions: Submission[];
   canPlay: boolean;
@@ -48,6 +50,7 @@ export function VerifyBoard({
   onVote: (id: number, yes: boolean) => void;
   /** Yalnızca demo modunda verilir */
   onDemoVote?: (id: number) => void;
+  onPaid: (id: number, tx: string) => Promise<void>;
 }) {
   const others = submissions.filter((s) => !s.mine);
   const waiting = others.filter((s) => s.stage === "peers" && !s.voted);
@@ -96,7 +99,7 @@ export function VerifyBoard({
           <section>
             <h2 className="mb-2 mt-6 text-[15px] font-medium">Gönderdiklerin</h2>
             <div className="space-y-2">
-              {mine.map((s) => <MineCard key={s.id} s={s} venue={s.venueName} onDemoVote={onDemoVote} />)}
+              {mine.map((s) => <MineCard key={s.id} s={s} venue={s.venueName} onDemoVote={onDemoVote} onPaid={onPaid} />)}
             </div>
           </section>
         )}
@@ -122,7 +125,7 @@ function stageText(s: Submission) {
   return `${s.yes}/${PEERS_NEEDED} onay, bekliyor`;
 }
 
-function MineCard({ s, venue, onDemoVote }: { s: Submission; venue: string; onDemoVote?: (id: number) => void }) {
+function MineCard({ s, venue, onDemoVote, onPaid }: { s: Submission; venue: string; onDemoVote?: (id: number) => void; onPaid: (id: number, tx: string) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-2xl border border-line bg-surface">
@@ -140,6 +143,7 @@ function MineCard({ s, venue, onDemoVote }: { s: Submission; venue: string; onDe
           {s.stage === "peers" && onDemoVote && (
             <Button kind="quiet" className="mt-4 w-full" onClick={() => onDemoVote(s.id)}>Demo: bir kişi onaylasın</Button>
           )}
+          {s.stage === "approved" && <div className="mt-4"><RewardPayout submission={s} onPaid={(tx) => onPaid(s.id, tx)} /></div>}
         </div>
       )}
     </div>

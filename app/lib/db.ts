@@ -193,6 +193,17 @@ export async function castVote(id: number, voter: string, yes: boolean): Promise
   return inserted.rowsAffected > 0;
 }
 
+/** false: ödül zaten ödenmiş ya da aynı işlem başka bir ödülde kullanılmış. */
+export async function recordPayment(id: number, tx: string): Promise<boolean> {
+  const r = await (await db()).execute({
+    sql: `UPDATE submissions SET data = json_set(data, '$.paidTx', ?)
+      WHERE id = ? AND stage = 'approved' AND json_extract(data, '$.paidTx') IS NULL
+        AND NOT EXISTS (SELECT 1 FROM submissions o WHERE json_extract(o.data, '$.paidTx') = ?)`,
+    args: [tx.toLowerCase(), id, tx.toLowerCase()],
+  });
+  return r.rowsAffected > 0;
+}
+
 export async function getPhoto(hash: string): Promise<{ type: string; bytes: ArrayBuffer } | null> {
   const { rows } = await (await db()).execute({ sql: "SELECT type, bytes FROM photos WHERE hash = ?", args: [hash] });
   return rows[0] ? { type: String(rows[0].type), bytes: rows[0].bytes as ArrayBuffer } : null;

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+import { isAddress } from "viem";
 import { CATEGORIES, type Category } from "@/lib/categories";
 import { busyKeys, finish, getSubmission, listSubmissions, release, reserve } from "@/lib/db";
 import { type Claim, replay, tasksOf, toView } from "@/lib/game";
-import { canPlay, fail, random, readSession } from "@/lib/session";
+import { canPlay, fail, isWallet, random, readSession } from "@/lib/session";
 import { type Target, type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
 import { type DemoCase, type DeviceLocation, UNCHECKED, type Verdict, decide, inspectDemo, toVerdict } from "@/lib/verify";
 import { type Photo, type Subject, demoMode, judgePhoto, vlmEnabled } from "@/lib/vlm";
@@ -122,10 +123,12 @@ export async function POST(request: Request) {
       verdict = UNCHECKED;
     }
     const { title, reward, points } = task;
+    // Doğrulanmış cüzdan varsa ödül yalnızca ona gider; misafir bağlı cüzdanının adresini bildirir.
+    const wallet = isWallet(player) ? player : input.text("wallet", 42);
     await finish(
       slot.id,
       decide(verdict),
-      { venueId: venue.id, venueName: venue.name, newVenue: isNew ? venue : undefined, target, title, reward, points, claim, verdict },
+      { venueId: venue.id, venueName: venue.name, newVenue: isNew ? venue : undefined, target, title, reward, points, claim, verdict, wallet: isAddress(wallet) ? wallet : undefined },
       { hash, type, bytes },
     );
   } catch (e) {

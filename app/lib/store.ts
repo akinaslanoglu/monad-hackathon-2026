@@ -29,7 +29,7 @@ export function useRefreshGame() {
   return () => client.invalidateQueries({ queryKey: KEY });
 }
 
-export type Proposal = { task: Task; venue: Venue; photo: File; claim: Claim; demo: DemoCase };
+export type Proposal = { task: Task; venue: Venue; photo: File; claim: Claim; demo: DemoCase; wallet?: string };
 
 const EMPTY = { venues: VENUES, submissions: [], scores: {}, busy: [], live: null, demo: false, canPlay: false };
 
@@ -44,7 +44,7 @@ export function useVibeStore() {
     onSettled: refresh,
   });
 
-  async function submit({ task, venue, photo, claim, demo }: Proposal): Promise<Submission> {
+  async function submit({ task, venue, photo, claim, demo, wallet }: Proposal): Promise<Submission> {
     const [image, device] = await Promise.all([shrink(photo), live ? locateDevice() : null]);
     const form = new FormData();
     form.set("photo", image, "photo.jpg");
@@ -60,11 +60,25 @@ export function useVibeStore() {
       form.set("deviceLng", String(device.longitude));
       form.set("accuracy", String(device.accuracy));
     }
+    if (wallet) form.set("wallet", wallet);
     if (demoMode) form.set("demo", demo);
     const sent = await call<Submission>("/api/submissions", { method: "POST", body: form });
     await refresh();
     return sent;
   }
 
-  return { venues, submissions, scores, tasks, live, demo: demoMode, canPlay, offline: error?.message ?? null, submit, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
+  /** İşlemi sunucuya bildirir; RPC'ye geç düşebildiği için birkaç kez dener. */
+  async function paid(id: number, tx: string) {
+    for (let left = 4; ; left--) {
+      try {
+        await call<Submission>(`/api/submissions/${id}/paid`, json({ tx }));
+        return refresh();
+      } catch (e) {
+        if (left === 0) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+  }
+
+  return { venues, submissions, scores, tasks, live, demo: demoMode, canPlay, offline: error?.message ?? null, submit, paid, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
 }

@@ -19,6 +19,10 @@ export type SubmissionData = {
   scene?: SceneKind;
   claim: Claim;
   verdict: Verdict;
+  /** Ödülün gideceği cüzdan; gönderirken bağlı değilse yoktur */
+  wallet?: `0x${string}`;
+  /** Ödülün Monad işlemi; sunucu zincirden doğrulamadan yazmaz */
+  paidTx?: `0x${string}`;
 };
 
 /** Veritabanındaki gönderim */
