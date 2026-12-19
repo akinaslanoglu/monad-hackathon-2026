@@ -1,6 +1,11 @@
 import hardhatToolboxViemPlugin from "@nomicfoundation/hardhat-toolbox-viem";
 import { configVariable, defineConfig } from "hardhat/config";
 
+// contracts/.env içindeki MONAD_PRIVATE_KEY'i yükle (varsa). Keystore da kullanılabilir.
+try {
+  process.loadEnvFile();
+} catch {}
+
 export default defineConfig({
   plugins: [hardhatToolboxViemPlugin],
   solidity: {

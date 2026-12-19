@@ -7,3 +7,4 @@ coverage
 venue-qr.txt
 .env
 ignition/deployments/chain-31337
+venue-qr.png

@@ -2,6 +2,7 @@
 // Kullanım: SEED_LAT=41.0151 SEED_LNG=28.9795 npm run seed
 import { readFileSync, writeFileSync } from "node:fs";
 import { network } from "hardhat";
+import QRCode from "qrcode";
 import { parseEther } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
@@ -25,8 +26,10 @@ const venueKey = generatePrivateKey();
 const venueSigner = privateKeyToAccount(venueKey).address;
 await wait(await pov.write.registerVenue(["Hackathon Salonu", e6(lat), e6(lng), venueSigner]));
 const venueId = Number(await pov.read.venueCount()) - 1;
-writeFileSync("venue-qr.txt", `pov-venue:${venueId}:${venueKey}\n`);
-console.log(`Mekân #${venueId} kaydedildi. QR içeriği venue-qr.txt dosyasında.`);
+const qrText = `pov-venue:${venueId}:${venueKey}`;
+writeFileSync("venue-qr.txt", `${qrText}\n`);
+await QRCode.toFile("venue-qr.png", qrText, { width: 800, margin: 2 });
+console.log(`Mekân #${venueId} kaydedildi. QR: venue-qr.png (yazdırıp salona asın), metni: venue-qr.txt`);
 
 // tags: 1=priz 2=kalabalık 4=sessiz 8=wifi 16=kahve
 const pins: [number, number, number, string, string][] = [
@@ -43,7 +46,7 @@ console.log(`${pins.length} pin eklendi.`);
 await wait(
   await pov.write.createBounty(
     [venueId, e6(lat), e6(lng), "Salonda boş priz var mı? Fotoğrafını at", 2, 3000, 3n * 3600n],
-    { value: parseEther("0.1") },
+    { value: parseEther("0.02") },
   ),
 );
-console.log("Örnek bounty eklendi (0.1 MON, 2 onaylayıcı, %30 peşin).");
+console.log("Örnek bounty eklendi (0.02 MON, 2 onaylayıcı, %30 peşin).");
