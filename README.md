@@ -75,16 +75,16 @@ Kontratı değiştirirseniz: `cd contracts && npm run abi` (ABI'yi `app/lib/abi.
 
 Fotoğrafı `POST /api/submissions` inceler. Skoru ve ödül kararını kod hesaplar (`app/lib/verify.ts`).
 
-- **Gemini (önerilen):** Brave görsel araması mekanın internetteki fotoğraflarını bulur (`app/lib/references.ts`), Gemini oyuncunun fotoğrafıyla karşılaştırır (`app/lib/gemini.ts`). En az iki sabit ayrıntı tutarsa eşleşme sayılır. İnternetteki fotoğrafın kopyası reddedilir. Eşleşme yoksa iki kişi onaylar.
+- **Gemini (önerilen):** Brave görsel araması mekanın internetteki fotoğraflarını bulur (`app/lib/references.ts`), Gemini oyuncunun fotoğrafıyla karşılaştırır (`app/lib/gemini.ts`). En az iki sabit ayrıntı tutarsa eşleşme sayılır. İnternetteki fotoğrafın kopyası reddedilir. Eşleşme yoksa iki kişi onaylar. Brave anahtarı olmadan da çalışır: alakasız fotoğrafları Gemini reddeder, uygun olanlar iki kişiye gider.
 - **Claude:** Gemini anahtarı yoksa çalışır; mekan hakkında web'de yazılanlara bakar (`app/lib/vlm.ts`).
 
-Açmak için `app/.env.local` dosyasına `GEMINI_API_KEY` ve `BRAVE_SEARCH_API_KEY` (ya da `ANTHROPIC_API_KEY`) ekleyip sunucuyu yeniden başlatın. Anahtarlar yalnızca sunucuda kalır; adlarının başına `NEXT_PUBLIC_` koymayın. Anahtar yoksa uygulama demo seçimiyle çalışır. Telefonda konum için HTTPS gerekir.
+Açmak için `app/.env.local` dosyasına `GEMINI_API_KEY` ve `BRAVE_SEARCH_API_KEY` (ya da `ANTHROPIC_API_KEY`) ekleyip sunucuyu yeniden başlatın. Anahtarlar yalnızca sunucuda kalır; adlarının başına `NEXT_PUBLIC_` koymayın. Anahtar yoksa fotoğraf incelenmez, kararı iki kişi verir. Sunumda sonucu elle seçmek için `DEMO_MODE=1` girin. Telefonda konum için HTTPS gerekir.
 
 ### Ortak veritabanı
 
 Varsayılan olarak `app/data/geosnap.db` dosyası kullanılır, kurulum gerekmez. Uygulama tek bilgisayarda çalışıp telefonlar ona bağlanıyorsa bu yeterlidir. Vercel gibi dosyası kalıcı olmayan yerlerde [Turso](https://turso.tech) veritabanı açıp `DATABASE_URL` ve `DATABASE_AUTH_TOKEN` girin. Sıfırlamak için sunucuyu durdurup `app/data` klasörünü silin.
 
-Oy ve gönderim, imzayla doğrulanan cüzdana bağlıdır. Demo modunda misafirler de oynayabilir (`ALLOW_GUESTS`).
+Oy ve gönderim, imzayla doğrulanan cüzdana bağlıdır. Yapay zeka anahtarı yokken misafirler de oynayabilir (`ALLOW_GUESTS`).
 
 Uçtan uca test: `npm run build && npm run test:api`.
 

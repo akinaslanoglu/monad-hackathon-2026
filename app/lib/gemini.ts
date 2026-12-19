@@ -6,7 +6,9 @@ import { type Reference, findReferences } from "./references";
 import type { VlmResult } from "./verify";
 import type { Photo, Subject } from "./vlm";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-helium";
+// Yoğun saatlerde ana model 503 dönebiliyor; sıradaki denenir.
+const MODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ["gemini-helium", "gemini-3.5-flash-lite"];
+const TIMEOUT = 20_000;
 
 const SCHEMA = {
   type: "object",
@@ -56,22 +58,28 @@ export async function judgeWithGemini(photo: Photo, s: Subject): Promise<VlmResu
     return [];
   });
   client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const interaction = await client.interactions.create(
-    {
-      model: MODEL,
-      store: false,
-      system_instruction: SYSTEM,
-      response_format: { type: "text", mime_type: "application/json", schema: SCHEMA },
-      input: [
-        text(JSON.stringify({ mekan: s.name, sokak: s.street, gorev: s.brief, oyuncunun_yazdigi: s.claim })),
-        text("Oyuncunun fotoğrafı:"),
-        image(photo),
-        ...(references.length === 0 ? [text("Karşılaştırma fotoğrafı bulunamadı, matches boş olmalı.")] : []),
-        ...references.flatMap((r, i) => [text(`Karşılaştırma fotoğrafı ${i + 1}: ${JSON.stringify({ baslik: r.title, sayfa: r.page })}`), image(r)]),
-      ],
-    },
-    { timeout: 90_000, maxRetries: 1 },
-  );
-  if (interaction.status !== "completed" || !interaction.output_text) throw new Error(`Gemini yanıtı tamamlanmadı: ${interaction.status}`);
-  return toResult(JSON.parse(interaction.output_text) as PhotoJudgement, references.map((r) => r.page));
+  const request = {
+    store: false as const,
+    system_instruction: SYSTEM,
+    response_format: { type: "text" as const, mime_type: "application/json" as const, schema: SCHEMA },
+    input: [
+      text(JSON.stringify({ mekan: s.name, sokak: s.street, gorev: s.brief, oyuncunun_yazdigi: s.claim })),
+      text("Oyuncunun fotoğrafı:"),
+      image(photo),
+      ...(references.length === 0 ? [text("Karşılaştırma fotoğrafı bulunamadı, matches boş olmalı.")] : []),
+      ...references.flatMap((r, i) => [text(`Karşılaştırma fotoğrafı ${i + 1}: ${JSON.stringify({ baslik: r.title, sayfa: r.page })}`), image(r)]),
+    ],
+  };
+  let failure: unknown;
+  for (const model of MODELS) {
+    try {
+      const { status, output_text } = await client.interactions.create({ ...request, model }, { timeout: TIMEOUT, maxRetries: 0 });
+      if (status !== "completed" || !output_text) throw new Error(`Gemini yanıtı tamamlanmadı: ${status}`);
+      return toResult(JSON.parse(output_text) as PhotoJudgement, references.map((r) => r.page));
+    } catch (e) {
+      console.error(`${model} yanıt vermedi:`, e instanceof Error ? e.message : e);
+      failure = e;
+    }
+  }
+  throw failure;
 }

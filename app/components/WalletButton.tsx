@@ -15,6 +15,9 @@ const METAMASK_DOWNLOAD = "https://metamask.io/download/";
 /** MON bakiyesini 4 ondalıkla gösterir: Monad hızında değiştiğini jüri canlı görür. */
 const mon = (wei: bigint) => Number(formatEther(wei)).toLocaleString("tr-TR", { maximumFractionDigits: 4 });
 
+/** Cüzdan kütüphanesi uzun hata döker; kısa hali varsa o gösterilir. */
+const reasonOf = (e: Error) => ("shortMessage" in e && typeof e.shortMessage === "string" ? e.shortMessage : e.message).slice(0, 160);
+
 export function WalletButton() {
   const { address, chainId, isConnected } = useConnection();
   const connectors = useConnectors();
@@ -94,7 +97,7 @@ export function WalletButton() {
         </Button>
         {login.error && (
           <p role="alert" className="mt-2 text-xs leading-4 text-bad">
-            {/rejected|denied/i.test(login.error.message) ? "İmza MetaMask'ta reddedildi" : "Cüzdan doğrulanamadı, tekrar dene"}
+            {/rejected|denied/i.test(login.error.message) ? "İmza MetaMask'ta reddedildi" : `Cüzdan doğrulanamadı: ${reasonOf(login.error)}`}
           </p>
         )}
       </div>

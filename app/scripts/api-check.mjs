@@ -14,7 +14,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 async function start(env) {
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-    env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", BRAVE_SEARCH_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", ...env },
+    env: { ...process.env, ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "", BRAVE_SEARCH_API_KEY: "", VLM_MODE: "", DATABASE_AUTH_TOKEN: "", ALLOW_GUESTS: "", DEMO_MODE: "1", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((ok, no) => {
@@ -96,6 +96,17 @@ test("ortak oyun", { timeout: 120_000 }, async (t) => {
     assert.equal(added.body.reward, "0.05");
     assert.equal((await ayse.state()).venues[0].name, "Yeni Kafe");
     assert.equal((await ali.send({ ...venue, category: "constructor" }, "e")).status, 409);
+  });
+
+  await t.test("yapay zeka ve demo kapalıyken hiçbir fotoğraf kendiliğinden onaylanmaz", async () => {
+    await stop();
+    stop = await start({ DATABASE_URL, DEMO_MODE: "" });
+    const sent = await ali.send({ name: "Hizmet", street: "İstasyon", category: "restaurant", lat: 38.72, lng: 35.48, demo: "real" }, "g");
+    assert.equal(sent.body.stage, "peers");
+    assert.equal(sent.body.verdict.checked, false);
+    assert.equal((await ali.vote(sent.body.id, true, { demo: true })).status, 403);
+    await stop();
+    stop = await start({ DATABASE_URL });
   });
 
   const account = privateKeyToAccount(generatePrivateKey());

@@ -45,30 +45,36 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
 
   return (
     <ol>
-      <Step n={1} title="Yapay zeka incelemesi" active>
-        <ul>
-          <Line mark={at(0, pass(verdict.constraint))} label="İstenen yer karede" value={revealed > 0 ? `%${verdict.constraint}` : undefined} />
-          <Line mark={at(1, pass(verdict.place))} label="Haritadaki konumla uyumlu" value={revealed > 1 ? `%${verdict.place}` : undefined} />
-          <Line mark={at(2, pass(verdict.truth))} label="Orada çekilmiş, ekrandan değil" value={revealed > 2 ? `%${verdict.truth}` : undefined} />
-          <Line
-            mark={at(3, verdict.webRefs ? "ok" : "note")}
-            label="İnternetteki fotoğraflarla eşleşme"
-            value={revealed > 3 ? (verdict.webRefs ? `${verdict.webRefs}` : "yok") : undefined}
-          />
-        </ul>
-        {revealed > 4 && (
-          <div className="mt-2">
-            <div className="flex items-baseline justify-between text-[13px] text-soft">
-              <span>Ödül skoru</span>
-              <span className={`text-xl font-medium tabular-nums ${verdict.score >= PASS_SCORE ? "text-tq-deep" : "text-ink"}`}>%{verdict.score}</span>
-            </div>
-            <div className="relative mt-1 h-2 rounded bg-raised">
-              <div className={`h-full rounded ${verdict.score >= PASS_SCORE ? "bg-tq-bright" : "bg-faint"}`} style={{ width: `${verdict.score}%` }} />
-              <span className="absolute -bottom-1 -top-1 w-0.5 bg-ink" style={{ left: `${PASS_SCORE}%` }} />
-            </div>
-            <p className="mt-1 text-right text-xs text-soft">Eşik %{PASS_SCORE}</p>
-            {verdict.reason && <p className="mt-2 text-[13px] leading-5 text-soft">{verdict.reason}</p>}
-          </div>
+      <Step n={1} title="Yapay zeka incelemesi" active={verdict.checked !== false}>
+        {verdict.checked === false ? (
+          <p className="text-sm leading-5 text-soft">Yapay zeka kapalı olduğu için fotoğraf incelenmedi</p>
+        ) : (
+          <>
+            <ul>
+              <Line mark={at(0, pass(verdict.constraint))} label="İstenen yer karede" value={revealed > 0 ? `%${verdict.constraint}` : undefined} />
+              <Line mark={at(1, pass(verdict.place))} label="Haritadaki konumla uyumlu" value={revealed > 1 ? `%${verdict.place}` : undefined} />
+              <Line mark={at(2, pass(verdict.truth))} label="Orada çekilmiş, ekrandan değil" value={revealed > 2 ? `%${verdict.truth}` : undefined} />
+              <Line
+                mark={at(3, verdict.webRefs ? "ok" : "note")}
+                label="İnternetteki fotoğraflarla eşleşme"
+                value={revealed > 3 ? (verdict.webRefs ? `${verdict.webRefs}` : "yok") : undefined}
+              />
+            </ul>
+            {revealed > 4 && (
+              <div className="mt-2">
+                <div className="flex items-baseline justify-between text-[13px] text-soft">
+                  <span>Ödül skoru</span>
+                  <span className={`text-xl font-medium tabular-nums ${verdict.score >= PASS_SCORE ? "text-tq-deep" : "text-ink"}`}>%{verdict.score}</span>
+                </div>
+                <div className="relative mt-1 h-2 rounded bg-raised">
+                  <div className={`h-full rounded ${verdict.score >= PASS_SCORE ? "bg-tq-bright" : "bg-faint"}`} style={{ width: `${verdict.score}%` }} />
+                  <span className="absolute -bottom-1 -top-1 w-0.5 bg-ink" style={{ left: `${PASS_SCORE}%` }} />
+                </div>
+                <p className="mt-1 text-right text-xs text-soft">Eşik %{PASS_SCORE}</p>
+                {verdict.reason && <p className="mt-2 text-[13px] leading-5 text-soft">{verdict.reason}</p>}
+              </div>
+            )}
+          </>
         )}
       </Step>
 
@@ -80,7 +86,9 @@ export function ReviewTrail({ verdict, revealed = 5, submission }: { verdict: Ve
         ) : (
           <>
             <p className="text-sm leading-5 text-soft">
-              {verdict.webRefs === 0
+              {verdict.checked === false
+                ? "Karar kullanıcılarda"
+                : verdict.webRefs === 0
                 ? "İnternette eşleşen fotoğraf bulunamadı, karar kullanıcılarda"
                 : verdict.located === false
                   ? "Cihaz konumu alınamadı, karar kullanıcılarda"

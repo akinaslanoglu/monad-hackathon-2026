@@ -4,8 +4,8 @@ import { busyKeys, finish, getSubmission, listSubmissions, release, reserve } fr
 import { type Claim, replay, tasksOf, toView } from "@/lib/game";
 import { canPlay, fail, random, readSession } from "@/lib/session";
 import { type Target, type Task, type Venue, newVenue, targetKey, venueTask } from "@/lib/venues";
-import { type DemoCase, type DeviceLocation, type Verdict, decide, inspectDemo, toVerdict } from "@/lib/verify";
-import { type Photo, type Subject, judgePhoto, vlmEnabled } from "@/lib/vlm";
+import { type DemoCase, type DeviceLocation, UNCHECKED, type Verdict, decide, inspectDemo, toVerdict } from "@/lib/verify";
+import { type Photo, type Subject, demoMode, judgePhoto, vlmEnabled } from "@/lib/vlm";
 
 export const maxDuration = 180;
 
@@ -115,9 +115,11 @@ export async function POST(request: Request) {
         },
       );
       verdict = toVerdict(raw, venue, device);
-    } else {
+    } else if (demoMode()) {
       // Yeni mekanın internet izi bilinmiyor; demoda örnek sayı kullanılır.
       verdict = inspectDemo(bytes.length, isNew ? 12 : venue.webRefs, input.text("demo", 20) as DemoCase);
+    } else {
+      verdict = UNCHECKED;
     }
     const { title, reward, points } = task;
     await finish(

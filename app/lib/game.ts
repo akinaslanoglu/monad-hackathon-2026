@@ -45,8 +45,10 @@ export type GameState = {
   scores: Scores;
   /** İncelemede ya da oylamada olan görevlerin anahtarları */
   busy: string[];
-  /** Sunucuda yapay zeka açık mı? Kapalıysa demo seçimi gösterilir. */
+  /** Sunucuda yapay zeka açık mı? Kapalıysa kararı iki kişi verir. */
   live: boolean;
+  /** Sonucun ekrandan seçildiği sunum modu */
+  demo: boolean;
   /** Bu oturumun doğrulanmış cüzdanı */
   wallet: string | null;
   /** Bu oturum fotoğraf gönderip oy verebilir mi? */

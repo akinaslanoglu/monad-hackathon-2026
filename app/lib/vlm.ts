@@ -7,8 +7,11 @@ import type { VlmResult } from "./verify";
 // GEMINI_API_KEY varsa fotoğrafı Gemini inceler (lib/gemini.ts), yoksa bu dosyadaki Claude incelemesi çalışır.
 const MODEL = process.env.VLM_MODEL || "claude-opus-5-5";
 
-/** Anahtar yoksa uygulama demo seçimiyle çalışır. */
+/** Anahtar yoksa fotoğraf incelenmez, karar iki kişiye kalır. */
 export const vlmEnabled = () => Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY) || process.env.VLM_MODE === "live";
+
+/** Sunum için: sonucu ekrandan seçtirir, fotoğrafa bakmaz. Bilerek açılmalıdır ve yapay zeka varken çalışmaz. */
+export const demoMode = () => process.env.DEMO_MODE === "1" && !vlmEnabled();
 
 export type Photo = { base64: string; mediaType: "image/jpeg" | "image/png" | "image/webp" };
 export type Subject = { name: string; street: string; lat: number; lng: number; brief: string; claim: string; /** Karşılaştırılacak fotoğrafların türü */ view: "inside" | "outside" | "menu" };

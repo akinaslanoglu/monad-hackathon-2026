@@ -12,6 +12,8 @@ export type Verdict = {
   score: number;
   /** false: cihaz konumu alınamadı, ödül tek başına yapay zekayla çıkmaz */
   located?: boolean;
+  /** false: yapay zeka kapalıydı, fotoğrafa bakılmadı; puanlar anlamsızdır */
+  checked?: boolean;
   /** Yapay zekanın kısa gerekçesi */
   reason?: string;
 };
@@ -24,6 +26,7 @@ export const PEERS_NEEDED = 2;
 
 /** Ödeme kararı. İnternette eşleşme ya da cihaz konumu yoksa skor ne olursa olsun iki kişinin onayı gerekir. */
 export function decide(v: Verdict): Stage {
+  if (v.checked === false) return "peers";
   if (v.constraint < FAIL_SCORE || v.place < FAIL_SCORE || v.truth < FAIL_SCORE) return "rejected";
   if (v.webRefs === 0 || v.located === false || v.score < PASS_SCORE) return "peers";
   return "approved";
@@ -69,9 +72,12 @@ export function toVerdict(raw: VlmResult, venue: Point, device: DeviceLocation |
   return { constraint, place, truth, webRefs: raw.matching_sources.length, score: scoreOf(constraint, place, truth), located: device !== null, reason: raw.reason };
 }
 
+/** Anahtar yokken: puan uydurulmaz, kararı iki kişi verir. */
+export const UNCHECKED: Verdict = { constraint: 0, place: 0, truth: 0, webRefs: 0, score: 0, checked: false };
+
 export type DemoCase = "real" | "unknown" | "elsewhere" | "screen";
 
-/** DEMO: sunucuda anahtar yokken puanları `demo` seçiminden üretir, fotoğrafa bakmaz. */
+/** DEMO: yalnızca DEMO_MODE=1 iken. Puanları `demo` seçiminden üretir, fotoğrafa bakmaz. */
 export function inspectDemo(size: number, webRefs: number, demo: DemoCase): Verdict {
   const jitter = size % 8;
   const constraint = 89 + jitter;

@@ -1,7 +1,7 @@
 import { castVote, getSubmission } from "@/lib/db";
 import { toView } from "@/lib/game";
 import { canPlay, fail, random, readSession } from "@/lib/session";
-import { vlmEnabled } from "@/lib/vlm";
+import { demoMode } from "@/lib/vlm";
 
 export async function POST(request: Request, ctx: RouteContext<"/api/submissions/[id]/votes">) {
   const session = await readSession();
@@ -15,9 +15,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/submissions
   if (!submission) return fail(404, "Gönderim bulunamadı");
   const mine = submission.player === player;
 
-  // Demo düğmesi: tek kişiyle akışı göstermek için. Yapay zeka açıkken kapalıdır.
+  // Demo düğmesi: tek kişiyle akışı göstermek için. Yalnızca DEMO_MODE=1 iken açıktır.
   const demo = body.demo === true;
-  if (demo && (vlmEnabled() || !mine)) return fail(403, "Demo oyu bu sunucuda kapalı");
+  if (demo && (!demoMode() || !mine)) return fail(403, "Demo oyu bu sunucuda kapalı");
   if (!demo && mine) return fail(403, "Kendi kanıtına oy veremezsin");
   if (submission.stage !== "peers") return fail(409, "Oylama bitti");
   if (!(await castVote(id, demo ? `demo:${random(8)}` : player, body.yes))) return fail(409, "Bu kanıta zaten oy verdin");

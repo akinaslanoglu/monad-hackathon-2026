@@ -31,12 +31,12 @@ export function useRefreshGame() {
 
 export type Proposal = { task: Task; venue: Venue; photo: File; claim: Claim; demo: DemoCase };
 
-const EMPTY = { venues: VENUES, submissions: [], scores: {}, busy: [], live: null, canPlay: false };
+const EMPTY = { venues: VENUES, submissions: [], scores: {}, busy: [], live: null, demo: false, canPlay: false };
 
 export function useVibeStore() {
   const { data, error } = useGame();
   const refresh = useRefreshGame();
-  const { venues, submissions, scores, busy, live, canPlay } = data ?? EMPTY;
+  const { venues, submissions, scores, busy, live, demo: demoMode, canPlay } = data ?? EMPTY;
   const tasks = useMemo(() => tasksOf(venues, busy), [venues, busy]);
 
   const voting = useMutation({
@@ -60,11 +60,11 @@ export function useVibeStore() {
       form.set("deviceLng", String(device.longitude));
       form.set("accuracy", String(device.accuracy));
     }
-    if (!live) form.set("demo", demo);
+    if (demoMode) form.set("demo", demo);
     const sent = await call<Submission>("/api/submissions", { method: "POST", body: form });
     await refresh();
     return sent;
   }
 
-  return { venues, submissions, scores, tasks, live, canPlay, offline: error?.message ?? null, submit, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
+  return { venues, submissions, scores, tasks, live, demo: demoMode, canPlay, offline: error?.message ?? null, submit, vote: voting.mutate, voting: voting.isPending, voteError: voting.error?.message ?? null };
 }

@@ -15,6 +15,7 @@ export function ProofFlow({
   venue,
   submissions,
   live,
+  demo,
   canPlay,
   onBack,
   onSubmit,
@@ -26,6 +27,7 @@ export function ProofFlow({
   submissions: Submission[];
   /** Sunucuda yapay zeka açık mı? null: henüz bilinmiyor */
   live: boolean | null;
+  demo: boolean;
   canPlay: boolean;
   onBack: () => void;
   onSubmit: (p: { photo: File; claim: Claim; demo: DemoCase }) => Promise<Submission>;
@@ -155,7 +157,7 @@ export function ProofFlow({
             </Field>
           )}
 
-          {live === false && <fieldset className="rounded-xl bg-raised p-3">
+          {demo && <fieldset className="rounded-xl bg-raised p-3">
             <legend className="sr-only">Demo senaryosu</legend>
             <p className="text-[13px] leading-5 text-soft">Demo: sunucuda yapay zeka anahtarı yok, sonucu buradan seç</p>
             <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-surface p-1">
@@ -170,8 +172,9 @@ export function ProofFlow({
             </div>
           </fieldset>}
 
-          <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || busy}>{busy ? "Yapay zeka inceliyor…" : "İncelemeye gönder"}</Button>
+          <Button type="submit" className="h-11 w-full" disabled={live === null || !canPlay || busy}>{busy ? (live ? "Yapay zeka inceliyor…" : "Gönderiliyor…") : "İncelemeye gönder"}</Button>
           {live !== null && !canPlay && <p role="alert" className="text-center text-[13px] text-bad">Göndermek için önce cüzdanını bağla ve doğrula</p>}
+          {live === false && !demo && <p className="text-center text-[13px] leading-5 text-soft">Yapay zeka şu an kapalı, fotoğrafını iki kişi onaylarsa ödül açılır</p>}
           {live && canPlay && <p className="text-center text-xs text-soft">Konum izni vermezsen ödül için iki kişinin onayı gerekir</p>}
         </form>
       ) : (
@@ -181,7 +184,7 @@ export function ProofFlow({
           <div aria-live="polite">
             <ReviewTrail verdict={verdict} revealed={revealed} submission={sent} />
           </div>
-          {sent?.stage === "peers" && !live && (
+          {sent?.stage === "peers" && demo && (
             <Button kind="quiet" className="w-full" onClick={() => onDemoVote(sent.id)}>Demo: bir kişi onaylasın</Button>
           )}
           {sent?.stage === "approved" && (
