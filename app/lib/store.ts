@@ -18,6 +18,10 @@ export type Submission = {
   reward: string;
   points: number;
   by: string;
+  /** Kanıtı gönderenin cüzdanı: ödül buraya gider */
+  wallet?: `0x${string}`;
+  /** Ödülün Monad'daki işlem hash'i */
+  paidTx?: `0x${string}`;
   mine: boolean;
   photo?: string;
   scene?: SceneKind;
@@ -39,7 +43,8 @@ type State = {
 };
 
 type Action =
-  | { type: "submit"; id: number; task: Task; venue: Venue; photo: string; claim: Claim; verdict: Verdict }
+  | { type: "submit"; id: number; task: Task; venue: Venue; photo: string; claim: Claim; verdict: Verdict; wallet?: `0x${string}` }
+  | { type: "paid"; id: number; tx: `0x${string}` }
   | { type: "vote"; id: number; yes: boolean; demo?: boolean };
 
 const seedSubmission = (id: number, venueId: string, target: Target, by: string, yes: number, scene: SceneKind, claim: Claim = {}): Submission => {
@@ -100,9 +105,12 @@ function settle(state: State, s: Submission): State {
 function reducer(state: State, a: Action): State {
   if (a.type === "submit") {
     return settle(state, {
-      ...a.task, venueName: a.venue.name, newVenue: a.task.target.type === "venue" ? a.venue : undefined, id: a.id, by: "Sen", mine: true, photo: a.photo, claim: a.claim,
+      ...a.task, venueName: a.venue.name, newVenue: a.task.target.type === "venue" ? a.venue : undefined, id: a.id, by: "Sen", wallet: a.wallet, mine: true, photo: a.photo, claim: a.claim,
       verdict: a.verdict, stage: decide(a.verdict), yes: 0, no: 0, voted: false,
     });
+  }
+  if (a.type === "paid") {
+    return { ...state, submissions: state.submissions.map((x) => (x.id === a.id ? { ...x, paidTx: a.tx } : x)) };
   }
   const s = state.submissions.find((x) => x.id === a.id);
   // Kendi kanıtına oy verilemez, aynı kişi iki kez oylayamaz.

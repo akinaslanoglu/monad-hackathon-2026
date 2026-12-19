@@ -1,4 +1,4 @@
-import { http, createConfig } from "wagmi";
+import { createConfig, fallback, http } from "wagmi";
 import { hardhat, monadTestnet } from "wagmi/chains";
 import { injected, metaMask } from "wagmi/connectors";
 
@@ -28,7 +28,14 @@ export const config = useLocal
   : createConfig({
       chains: [monadTestnet],
       connectors,
-      transports: { [monadTestnet.id]: http() },
+      // Herkese açık RPC etkinlikte sık sık 429 veriyor; sırayla yedeklere geçer.
+      transports: {
+        [monadTestnet.id]: fallback([
+          http(),
+          http("https://rpc.ankr.com/monad_testnet"),
+          http("https://monad-testnet.drpc.org"),
+        ]),
+      },
       ssr: true,
     });
 

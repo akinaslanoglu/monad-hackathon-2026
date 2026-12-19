@@ -156,6 +156,7 @@ export default function Home() {
                   return id;
                 }}
                 onDemoVote={demoVote}
+                onPaid={(id, tx) => dispatch({ type: "paid", id, tx })}
                 onDone={() => openVenue(venue.id)}
               />
             ) : tab === "add" ? (
