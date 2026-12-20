@@ -8,8 +8,8 @@ import { type Coupon, type Offer, SEED_OFFERS, SEED_SUBMISSIONS, type Stored, ty
 import { targetKey } from "./venues";
 import { PEERS_NEEDED, type Stage } from "./verify";
 
-// Yerelde dosya, yayında Turso gibi uzak bir libSQL adresi: DATABASE_URL + DATABASE_AUTH_TOKEN.
-const URL = process.env.DATABASE_URL || "file:data/geosnap.db";
+// Yerelde dosya, yayında Turso gibi uzak bir libSQL adresi: DATABASE_URL + DATABASE_AUTH_TOKEN. Vercel'in Turso bağlantısı TURSO_ önekini kullanır.
+const URL = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || "file:data/geosnap.db";
 
 const HOUR = 3_600_000;
 /** Yapay zeka kredisini korur */
@@ -55,7 +55,7 @@ let ready: Promise<Client> | undefined;
 
 async function open(): Promise<Client> {
   if (URL === "file:data/geosnap.db") mkdirSync("data", { recursive: true });
-  const client = createClient({ url: URL, authToken: process.env.DATABASE_AUTH_TOKEN });
+  const client = createClient({ url: URL, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
   await client.batch(SCHEMA, "write");
   await client.batch(
     SEED_SUBMISSIONS.flatMap((s, i) => {
